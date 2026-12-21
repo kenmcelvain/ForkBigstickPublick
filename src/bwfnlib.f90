@@ -1558,10 +1558,10 @@ subroutine wfn_wopen_file_frag(fn, afilename)
    select case (fn)
    case (13) 
        call BMPI_FILE_OPEN(MPI_COMM_WORLD, TRIM(wfnfilename), MPI_MODE_WRONLY + MPI_MODE_CREATE, MPI_INFO_NULL, mpifile_out, ierr)
-       my_mpi_file = mpifile_out
+       my_mpi_file = mpifile_out ! KSM 21Dec2026, Fix later SET_SIZE crash
    case (14)
        call BMPI_FILE_OPEN(MPI_COMM_WORLD, TRIM(wfnfilename), MPI_MODE_WRONLY + MPI_MODE_CREATE, MPI_INFO_NULL, mpifile_in, ierr)
-       my_mpi_file = mpifile_in
+       my_mpi_file = mpifile_out ! KSM 21Dec2026, Fix later SET_SIZE crash
    case default
    print*,' bad file number ',fn
    		stop
@@ -1573,7 +1573,7 @@ subroutine wfn_wopen_file_frag(fn, afilename)
    end if
    ! truncate the file
 #ifdef _MPI   
-   !call BMPI_FILE_SET_SIZE(my_mpi_file, zsize, ierr)
+   call BMPI_FILE_SET_SIZE(my_mpi_file, zsize, ierr)
 #endif
    
 end subroutine wfn_wopen_file_frag

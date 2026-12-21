@@ -823,12 +823,15 @@ subroutine draftnodal4applyonebody
 use nodeinfo
 use fragments
 use io
+use bmpi_mod
 
 implicit none
 	
 integer :: ifrag, ffrag
 
-real(8)    :: sumops,avgops
+real(8) :: sumops,avgops,cumulative
+integer :: spare,already,upto,ierr
+integer(8) :: low,high,limit,work,extra,needed
 integer  :: sumprocs,tempprocs,jprocs
 integer  :: procstart,procend
 
@@ -885,57 +888,98 @@ if(.not.auto_readin .and.  .not. modeldensities)then
 	
 end if
 
-!............ OTHERWISE DISTRIBUTE NODES................
-
-sumops = 0
+! KSM 21Dec2026:  rewrite for speedup and to  avoid failures to distribute work.
+! A fragment needs a diagonal rank for setup_mpi_hist, even if its
+! diagonal block is empty. Reserve a rank for every other active block.
+opfragstat(:,:)%nnodes = 0
+sumprocs = 0
+sumops = 0.d0
+high = 0
 do ifrag = 1,nfragments
-	do ffrag = 1,nfragments
-		sumops = sumops+  opfragstat(ifrag,ffrag)%nopP + opfragstat(ifrag,ffrag)%nopN
-	end do ! ffrag
-end do ! ifrag
-
-avgops = sumops/float(nprocs)
+    do ffrag = 1,nfragments
+        associate (block => opfragstat(ifrag,ffrag))
+            work = block%nopP + block%nopN
+            high = max(high,work)
+            block%optot = real(work,8)
+            if(ifrag /= ffrag .and. block%optot == 0.d0) cycle
+            block%nnodes = 1
+            sumprocs = sumprocs + 1
+            sumops = sumops + block%optot
+        end associate
+    end do
+end do
+if(sumprocs > nprocs)then
+    if(iproc == 0)print *, 'One-body fragment pairs need at least ',sumprocs,' MPI ranks, got ',nprocs
+#ifdef _MPI
+    call BMPI_ABORT(MPI_COMM_WORLD,101,ierr)
+#endif
+    stop 101
+end if
+avgops = sumops/real(nprocs,8)
 if(iproc == 0)then
-	print*,' total 1-body density ops = ',sumops,' over ',nprocs,' processors '
-	print*,' Avergage ops per proc = ',avgops
+    print*,' total 1-body density ops = ',sumops,' over ',nprocs,' processors '
+    print*,' Average ops per proc = ',avgops
 end if
 
-1001 continue
-
-sumprocs = 0
-sumops = 0
-!....... THE FOLLOWING CAN BE IMPROVED.....
+! The minimum allocation already covers the light pairs. Find the smallest
+! per-rank operation budget that fits, treating work as divisible here.
+! A pair with work W needs ceil(W/limit)-1 ranks beyond its reserved rank.
+spare = nprocs - sumprocs
+if(spare == 0)return
+if(sumops == 0.d0)then
+    opfragstat(1,1)%nnodes = 1 + spare
+    return
+end if
+low = 1
+do while(low < high)
+    limit = low + (high-low)/2
+    needed = 0
+    pairs: do ifrag = 1,nfragments
+        do ffrag = 1,nfragments
+            associate (block => opfragstat(ifrag,ffrag))
+                work = block%nopP + block%nopN
+                if(work == 0)cycle
+                extra = (work-1)/limit
+                if(extra > spare-needed)then
+                    needed = int(spare,8)+1
+                    exit pairs
+                end if
+                needed = needed+extra
+            end associate
+        end do
+    end do pairs
+    if(needed > spare)then
+        low = limit+1
+    else
+        high = limit
+    end if
+end do
 do ifrag = 1,nfragments
-	do ffrag = ifrag,nfragments
-		if(opfragstat(ifrag,ffrag)%nopP + opfragstat(ifrag,ffrag)%nopN==0)then
-			opfragstat(ifrag,ffrag)%nnodes=0
-			opfragstat(ffrag,ifrag)%nnodes=0
-			cycle
-		end if
-		tempprocs = nint(( opfragstat(ifrag,ffrag)%nopP + opfragstat(ifrag,ffrag)%nopN)/ avgops)
-		if(tempprocs == 0)tempprocs = 1
-		if(tempprocs + sumprocs > nprocs)then   ! OKAY IF LAST ONE
-			if(.not. (ifrag==nfragments .and. ffrag ==nfragments))then
-				print*,' Some error in distributing work for one-body densities '
-				stop
-			end if
-			tempprocs = nprocs - sumprocs
-		end if
-			
-		opfragstat(ifrag,ffrag)%nnodes = tempprocs
-		sumprocs = sumprocs + tempprocs
-		if(ifrag/=ffrag)then
-     		opfragstat(ffrag,ifrag)%nnodes = tempprocs
-			sumprocs = sumprocs + tempprocs
-		end if
-		
-	end do
-	
-end do 
-
-
-
-return
+    do ffrag = 1,nfragments
+        associate (block => opfragstat(ifrag,ffrag))
+            work = block%nopP + block%nopN
+            if(work == 0)cycle
+            extra = (work-1)/low
+            block%nnodes = block%nnodes + int(extra)
+            spare = spare - int(extra)
+        end associate
+    end do
+end do
+! Ties can leave ranks over. Round cumulative shares to use exactly
+! the remaining budget without taking any required ranks away.
+if(spare == 0)return
+cumulative = 0.d0
+already = 0
+do ifrag = 1,nfragments
+    do ffrag = 1,nfragments
+        associate (block => opfragstat(ifrag,ffrag))
+            cumulative = cumulative + block%optot
+            upto = nint(real(spare,8) * (cumulative/sumops))
+            block%nnodes = block%nnodes + (upto - already)
+            already = upto
+        end associate
+    end do
+end do
 
 end subroutine draftnodal4applyonebody
 

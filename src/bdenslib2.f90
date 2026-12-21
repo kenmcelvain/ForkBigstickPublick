@@ -176,12 +176,10 @@ end subroutine count_Xop_stats
 !  SUBROUTINES CALLED:
 !     master_op_stat_den
 !     density_bundles_setup
-!     f2fjumpstats
-!     setnodal4applyonebody_DRAFT  :  assign NUMBER of MPI procs/nodes for each set 
-!                                   of initial/final fragments  (in variable opfragstat)
-!     distro_opbundles_over_fragments_onebody  : set up initial/final starting opbundles for each MPI process
-!     setnodaltribution           :  using informatin from opfragstat, assign initial/final fragments
-!                                    to each MPI proc/node
+!     getfragmentstats1body counts jump applications per ordered pair.
+!     draftnodal4applyonebody assigns ranks or recovers the existing map.
+!     distro_opbundles_over_fragments_onebody_ALT partitions each pair.
+!     setnodaltribution / setnodaltribution_alt or checknodaltribution
 !     setMPIlimits4densities
 !
 subroutine master_para_distribute_onebody
@@ -196,7 +194,6 @@ subroutine master_para_distribute_onebody
 	use io
 	use opbundles
 	implicit none
-	logical :: draft
 	
 	onebodyonly = .true.
 	if(.not.allocated(opbundlestart))allocate(opbundlestart(0:nprocs-1))
@@ -205,28 +202,21 @@ subroutine master_para_distribute_onebody
     call master_op_stat_den()    	
 
 	call density_bundles_setup(.false.)		
-    if(nprocs > nopbundles)then
- 	   draft = .true.
-       call density_bundles_setup(.true.)		
+    call getfragmentstats1body(.false.)
+    call draftnodal4applyonebody
+    call distro_opbundles_over_fragments_onebody_ALT
 
+	if(auto_readin .or. modeldensities)then
+        if(nfragments == 1)then
+            call setnodaltribution_alt
+        else
+            ! Use the planned counts even for ranks with no local bundles.
+            call setnodaltribution
+        end if
     else
-       draft = .false.
+        call checknodaltribution
     end if
-!	call f2fjumpstats	
-    call getfragmentstats1body(draft)
 
-   	call draftnodal4applyonebody	
-	if(draft)call split_density_opbundles  ! ADDED  7.9.5
-	
-	call distro_opbundles_over_fragments_onebody_ALT		
-	
-	if(auto_readin  .or. modeldensities)then    ! reading in an established wavefunction
-		
-    	call  setnodaltribution_alt
-	else
-		call checknodaltribution
-	end if	
-	
     call setMPIlimits4densities()   
 	
 	return
@@ -378,368 +368,129 @@ subroutine distro_opbundles_over_fragments_onebody
 end subroutine distro_opbundles_over_fragments_onebody
 
 !========================================================================
-!
-!  ADDED in 7.9.5 (April 2020)
-!  the problem is, on large machine only a few processes are computing 1-b densities
-!  To distribute better, split.
-!  Here, we don't try for a optimum distribution, merely a better one.
-!
-!  Basic algorithm: 
-!   -- find avg # of operations
-!   -- if an opbundle has > 1.5 x avg, then split
-!
-subroutine split_density_opbundles
-    use fragments
-!	use recruiter	
-    use para_util_mod
-
-	use opbundles
-	use nodeinfo
-	use bmpi_mod
-	use io
-    implicit none
-	
-	integer :: ifrag,ffrag
-	integer :: myprocs,sumprocs
-	integer :: ibundle,jbundle, startopbundle,stopopbundle
-	integer :: k
-	integer(8) :: avgjumps,totjumps,splitjumps,localjumps,jumpbunch
-	
-	integer(4), allocatable :: split(:)	
-	real(4) :: splitratio = 0.6   ! factor to determine if splitting an opbundle
-	integer :: maxsplit
-	integer :: ierr
-	integer :: nopbundles_new
-	
-	allocate(split(nopbundles))
-	
-	if(iproc==0)then
-		print*,'  '
-		print*,' * * * * * '
-		print*,' Splitting up opbundles for densities '
-		print*,' '
-	end if
-	split = 0
-	sumprocs = 0
-	do ifrag = 1,nfragments
-		do ffrag = 1,nfragments
-!................ NOW FOR THESE FRAGMENTS DISTRIBUTE THE ONE-BODY JUMPS EVENLY......
-!                 FIND START, STOP OF OPBUNDLES
- !           if(fixedprocs)localproc = sumprocs 
-            myprocs = opfragstat(ifrag,ffrag)%nnodes
-!			print*,' nodes ',ifrag,ffrag,myprocs
-!			if(fixedprocs .and. iproc==0)print*,' fragments ',ifrag,ffrag,' go from proc ',sumprocs,sumprocs + myprocs-1
-			if(myprocs==0)cycle
-			startopbundle = nopbundles+1
-			stopopbundle = -1
-			totjumps = 0
-			do ibundle = 1,nopbundles
-				if(opbundle(ibundle)%ifragment==ifrag .and. draft_opbundle(ibundle)%ffragment==ffrag)then
-					startopbundle = min(startopbundle,ibundle)
-					stopopbundle = max(stopopbundle,ibundle)
-					
-					totjumps = totjumps + draft_opbundle(ibundle)%nops
-				end if
-			end do
-
-!............. CHECK CONTIGUOUS.................
-			
-            do ibundle=startopbundle,stopopbundle
-				if(draft_opbundle(ibundle)%ifragment/=ifrag .and. draft_opbundle(ibundle)%ffragment/=ffrag)then
-					if(iproc == 0)then
- 					  print*,' non contiguous opbundles assigned to fragments '
-					   print*,' expect ',ifrag,ffrag,' between ',startopbundle,stopopbundle
-					   print*,' but bundle ',ibundle,' has fragments ',draft_opbundle(ibundle)%ifragment,draft_opbundle(ibundle)%ffragment
-				   end if
-#ifdef _MPI
-				   call BMPI_ABORT(MPI_COMM_WORLD,101,ierr)
-#endif
-				   stop
-				end if
-			end do			
-			avgjumps = totjumps/(myprocs+1)
-!			print*,ifrag,ffrag,' avg jumps ',avgjumps
-			splitjumps = int(avgjumps*splitratio,kind=8)
-			
-            do ibundle=startopbundle,stopopbundle
-				if(draft_opbundle(ibundle)%nops > splitjumps .and.  &
-				   draft_opbundle(ibundle)%njumps >= draft_opbundle(ibundle)%nops/splitjumps )then
-					split(ibundle)= draft_opbundle(ibundle)%nops / splitjumps
-					
-				end if
-				
-			end do 
-			
-			
-		end do ! ffrag
-	end do ! ifrag
-!............. ALLOCATE ACTUAL OPBUNDLES
-	nopbundles_new = nopbundles
-	do ibundle= 1,nopbundles
-		nopbundles_new = nopbundles_new+split(ibundle)
-	end do
-	if(iproc==0 .and. nopbundles_new > nopbundles)then
-		write(6,*)' Increasing # of density opbundles to ',nopbundles_new
-		write(6,*)' * * * * * * * '
-		print*,' '
-	end if
-    if(nopbundles_new > nopbundles)then
-		if(allocated(opbundle))deallocate(opbundle)
-		allocate(opbundle(nopbundles_new))
-	end if
-!............ SPLIT	AND COPY OVER
-    jbundle = 0
-	do ibundle = 1,nopbundles
-!		print*,ibundle,' bundle ops ',draft_opbundle(ibundle)%nops,split(ibundle),draft_opbundle(ibundle)%nops/(1+split(ibundle))
-		jbundle = jbundle +1
-		call copy_draft2bundle(ibundle,jbundle)
-		
-		if(split(ibundle)>0)then
-!............... SET UP SPLIT POINTS.........			
-			localjumps = draft_opbundle(ibundle)%njumps
-			jumpbunch = localjumps/(split(ibundle)+1)
-			do k = 1,split(ibundle)
-				jbundle = jbundle + 1
-				call copy_draft2bundle(ibundle,jbundle)
-				
-				if(draft_opbundle(ibundle)%optype=='P1B')then
-					opbundle(jbundle-1)%pxend = opbundle(jbundle-1)%pxstart + jumpbunch-1
-					opbundle(jbundle-1)%njumps = jumpbunch
-					opbundle(jbundle-1)%nops = jumpbunch*(opbundle(jbundle-1)%nxend -opbundle(jbundle-1)%nxstart+1 )
-					opbundle(jbundle)%pxstart = opbundle(jbundle-1)%pxend+1
-					
-					if(k==split(ibundle))then  ! finish data on last new ibundle
-						opbundle(jbundle)%njumps =opbundle(jbundle)%pxend -  opbundle(jbundle)%pxstart +1
-						if(opbundle(jbundle)%njumps < 0)then
-							print*,' Somehow got negative (proton) jumps '
-							stop
-						end if						
-						opbundle(jbundle)%nops = opbundle(jbundle)%njumps*(opbundle(jbundle)%nxend -opbundle(jbundle)%nxstart+1 )	
-										
-					end if
-!					print*,' P1B bundle ',jbundle-1, opbundle(jbundle-1)%nops , ibundle, draft_opbundle(ibundle)%nops 
-
-				else
-					if(draft_opbundle(ibundle)%optype/='N1B')then    ! ERROR TRAP
-						print*,' wrong optype ',draft_opbundle(ibundle)%optype
-						stop
-					end if
-!					print*,' splitting N1B bundle ',ibundle
-					opbundle(jbundle-1)%nxend = opbundle(jbundle-1)%nxstart + jumpbunch-1
-					opbundle(jbundle-1)%njumps = jumpbunch
-					opbundle(jbundle-1)%nops = jumpbunch*(opbundle(jbundle-1)%pxend -opbundle(jbundle-1)%pxstart+1 )
-					opbundle(jbundle)%nxstart = opbundle(jbundle-1)%nxend+1
-					
-					if(k==split(ibundle))then  ! finish data on last new ibundle
-						opbundle(jbundle)%njumps =opbundle(jbundle)%nxend -  opbundle(jbundle)%nxstart +1
-						if(opbundle(jbundle)%njumps < 0)then
-							print*,' Somehow got negative (neutron) jumps '
-							stop
-						end if						
-						opbundle(jbundle)%nops = opbundle(jbundle)%njumps*(opbundle(jbundle)%pxend -opbundle(jbundle)%pxstart+1 )					
-					end if					
-					
-				end if
-							
-			
-			end do
-			
-		end if
-		
-	end do ! ibundle
-	nopbundles=nopbundles_new
-	
-	return	
-	
-end subroutine split_density_opbundles
-!========================================================================
-!
-! copy over the basic information
-!
-subroutine copy_draft2bundle(ibundle,jbundle)
-	use opbundles
-	implicit none
-	integer,intent(IN) :: ibundle,jbundle
-	opbundle(jbundle)%isector = draft_opbundle(ibundle)%isector
-	opbundle(jbundle)%fsector = draft_opbundle(ibundle)%fsector
-	opbundle(jbundle)%insector = draft_opbundle(ibundle)%insector
-	opbundle(jbundle)%fnsector = draft_opbundle(ibundle)%fnsector
-	opbundle(jbundle)%ifragment = draft_opbundle(ibundle)%ifragment
-	opbundle(jbundle)%ffragment = draft_opbundle(ibundle)%ffragment
-	
-	opbundle(jbundle)%optype = draft_opbundle(ibundle)%optype
-	opbundle(jbundle)%hchar = draft_opbundle(ibundle)%hchar
-	
-	opbundle(jbundle)%nsortstart = draft_opbundle(ibundle)%nsortstart
-	opbundle(jbundle)%nsortend = draft_opbundle(ibundle)%nsortend
-	
-	opbundle(jbundle)%pxstart = draft_opbundle(ibundle)%pxstart
-	opbundle(jbundle)%pxend = draft_opbundle(ibundle)%pxend
-	opbundle(jbundle)%nxstart = draft_opbundle(ibundle)%nxstart
-	opbundle(jbundle)%nxend = draft_opbundle(ibundle)%nxend
-	
-	opbundle(jbundle)%cstride = draft_opbundle(ibundle)%cstride
-	opbundle(jbundle)%nops = draft_opbundle(ibundle)%nops
-	opbundle(jbundle)%min_nop = draft_opbundle(ibundle)%min_nop
-	opbundle(jbundle)%nsetops = draft_opbundle(ibundle)%nsetops
-	opbundle(jbundle)%njumps = draft_opbundle(ibundle)%njumps
-	
-	
-	return
-	
-end subroutine copy_draft2bundle
-
-!========================================================================
-!
-!  alternate routine to handle actual distribution of (one-body) opbundles for parallel work
-!  added in 7.9.5 (April 2019)
-!
-!  overall goal is to divide up the jumps as evenly as possible 
-!
-!  assign start/stop of opbundles on each MPI process /node
-!  specifically, using information in opfragstat, fill arrays opbundlestart/opbundleend
-!
+! KSM 21Dec2026 : more balanced, faster.
+! Balance jump applications within each ordered fragment pair. All jumps
+! in one bundle have the same number of spectator states. Cut only between
+! jumps so each application is made once and every rank owns a single range.
 subroutine distro_opbundles_over_fragments_onebody_ALT
-	
     use fragments
-!	use recruiter	
-    use para_util_mod
-	use opbundles
-	use nodeinfo
-	use bmpi_mod
-	use io
+    use opbundles
+    use nodeinfo
+    use bmpi_mod
     implicit none
-	
-	integer :: ifrag,ffrag
-	integer :: myprocs,localproc,testproc,sumprocs
-	integer :: ibundle, startopbundle,stopopbundle
-	integer(8) :: localjumps,avgjumps,totjumps,jumpssofar
-	integer :: ierr
-	logical :: fixedprocs  ! = .true. if MPI processes/nodes already assigned
+    type(bund), allocatable :: balanced(:)
+    integer :: ifrag,ffrag,first_rank,nranks,rank,workers,left,ib,last,out,ierr
+    integer(8) :: remaining,jumps_left,cost,need,take,offset,available
 
+    if(nprocs == 1)then
+        opbundlestart(0) = 1
+        opbundleend(0) = nopbundles
+        return
+    end if
 
-    if(nprocs==1)then
-		if(.not.allocated(opbundlestart))print*,' WARNING opbundle start /stop not set '
-		opbundlestart(0)=1
-		opbundleend(0)=nopbundles
-		return
-	end if
-	
-	fixedprocs = .false.
-	
-!	if(iproc==0)print*,' nodal ',allocated(nodal),' allocated?  also: ',auto_readin
-	if(.not.auto_readin .and. .not. modeldensities)then
-		fixedprocs = .true.
-		if(.not.allocated(nodal))then
-			print*,' WARNING!  nodal is not allocated (2) '
-			print*,' but it should already be set '
-			stop
-		end if
-		
-	end if
-		
-	localproc = 0
-	
-	opbundlestart(:)=0
-	opbundleend(:)  =0
-	sumprocs = 0
-	do ifrag = 1,nfragments
-		do ffrag = 1,nfragments
-!................ NOW FOR THESE FRAGMENTS DISTRIBUTE THE ONE-BODY JUMPS EVENLY......
-!                 FIND START, STOP OF OPBUNDLES
-            if(fixedprocs)localproc = sumprocs 
-            myprocs = opfragstat(ifrag,ffrag)%nnodes
-!			if(fixedprocs .and. iproc==0)print*,' fragments ',ifrag,ffrag,' go from proc ',sumprocs,sumprocs + myprocs-1
-			if(myprocs==0)cycle
-			startopbundle = nopbundles+1
-			stopopbundle = -1
-			totjumps = 0
-			do ibundle = 1,nopbundles
-				if(opbundle(ibundle)%ifragment==ifrag .and. opbundle(ibundle)%ffragment==ffrag)then
-					startopbundle = min(startopbundle,ibundle)
-					stopopbundle = max(stopopbundle,ibundle)
-					
-					totjumps = totjumps + opbundle(ibundle)%nops
-				end if
-			end do
-!................. CHECK THERE ARE ACTUALLY FRAGMENTS ASSIGNED....			
-            if(stopopbundle == -1)then
-				if(fixedprocs)sumprocs = sumprocs + opfragstat(ifrag,ffrag)%nnodes
-				if(fixedprocs .and. localproc > sumprocs)then
-					if(iproc==0)print*,' somehow missed my mark too many procs ',localproc,sumprocs
-				end if
-			    cycle
-			end if
-!............. CHECK CONTIGUOUS.................
-			
-            do ibundle=startopbundle,stopopbundle
-				if(opbundle(ibundle)%ifragment/=ifrag .and. opbundle(ibundle)%ffragment/=ffrag)then
-					if(iproc == 0)then
- 					  print*,' non contiguous opbundles assigned to fragments '
-					   print*,' expect ',ifrag,ffrag,' between ',startopbundle,stopopbundle
-					   print*,' but bundle ',ibundle,' has fragments ',opbundle(ibundle)%ifragment,opbundle(ibundle)%ffragment
-				   end if
+    opbundlestart(:) = 0
+    opbundleend(:) = 0
+    first_rank = 0
+    ib = 1
+    out = 0
+    do ifrag = 1,nfragments
+        do ffrag = 1,nfragments
+            nranks = opfragstat(ifrag,ffrag)%nnodes
+            last = ib-1
+            remaining = 0
+            jumps_left = 0
+            do while(last < nopbundles)
+                associate (b => opbundle(last+1))
+                    if(b%ifragment /= ifrag .or. b%ffragment /= ffrag)exit
+                    if(b%njumps <= 0 .or. b%nops <= 0) goto 900
+                    if(mod(b%nops,b%njumps) /= 0) goto 900
+                    remaining = remaining + b%nops
+                    jumps_left = jumps_left + b%njumps
+                end associate
+                last = last+1
+            end do
+            if(nranks > nprocs-first_rank .or. nranks < 0) goto 900
+            if(nranks == 0 .and. (last >= ib .or. ifrag == ffrag)) goto 900
+
+            ! Keep the original rank block, including any idle ranks. Reserve
+            ! one jump for each later worker, even if it shares this bundle.
+            workers = int(min(int(nranks,8),jumps_left))
+            offset = 0
+            do rank = first_rank,first_rank+workers-1
+                opbundlestart(rank) = out+1
+                left = first_rank + workers - rank
+                need = nearest_count(remaining,int(left,8))
+                do while(jumps_left >= left .and. need > 0)
+                    associate (b => opbundle(ib))
+                        cost = b%nops/b%njumps
+                        available = min(b%njumps-offset,jumps_left-(left-1))
+                        take = min(available,nearest_count(need,cost))
+                        if(take == 0 .and. out >= opbundlestart(rank)) exit
+                        take = max(1_8,take)
+                        out = out+1
+                        ! Until the first cut the original array is already
+                        ! in order. Each rank boundary adds at most one piece.
+                        if(take /= b%njumps .and. .not.allocated(balanced)) then
+                            allocate(balanced(nopbundles+nprocs-1),stat=ierr)
+                            if(ierr /= 0)call memerror("distro_opbundles_over_fragments_onebody_ALT")
+                            balanced(1:out-1) = opbundle(1:out-1)
+                        end if
+                        if(allocated(balanced)) then
+                            balanced(out) = b
+                            if(take /= b%njumps)call slice_bundle(balanced(out),offset,take,cost)
+                        end if
+                        offset = offset + take
+                        if(offset == b%njumps) then
+                            offset = 0
+                            ib = ib+1
+                        end if
+                    end associate
+                    jumps_left = jumps_left - take
+                    remaining = remaining - take*cost
+                    need = need - take*cost
+                end do
+                opbundleend(rank) = out
+            end do
+            if(ib /= last+1 .or. jumps_left /= 0 .or. remaining /= 0) goto 900
+            first_rank = first_rank+nranks
+        end do
+    end do
+    if(ib /= nopbundles+1 .or. first_rank /= nprocs) goto 900
+    if(allocated(balanced)) call move_alloc(balanced,opbundle)
+    nopbundles = out
+    return
+
+900 if(iproc == 0) print *, 'Invalid one-body rank or bundle assignment at pair ',ifrag,ffrag, &
+                          ' next bundle ',ib,' first rank ',first_rank
 #ifdef _MPI
-				   call BMPI_ABORT(MPI_COMM_WORLD,101,ierr)
+    call BMPI_ABORT(MPI_COMM_WORLD,101,ierr)
 #endif
-				   stop
-				end if
-			end do			
-			avgjumps = totjumps/(myprocs+1)
-			
-!			print*,' avg ops ',avgjumps
-			
-			localjumps = 0
-			opbundlestart(localproc)=startopbundle
-			if(localproc > 0 .and. localproc < nprocs-1)opbundleend(localproc-1)=startopbundle-1
-			testproc = 1
-			jumpssofar = 0
-			do ibundle = startopbundle,stopopbundle
-				if(opbundle(ibundle)%ifragment/=ifrag .or. opbundle(ibundle)%ffragment/=ffrag)then
-					if(iproc==0)then
-					   print*,' error in assigning bundles '
-					   print*,ifrag,ffrag
-					   print*,ibundle
-				    endif
-				end if
+    stop 101
 
-!				localjumps = localjumps + opbundle(ibundle)%nops
-				jumpssofar = jumpssofar + opbundle(ibundle)%nops
-!				print*,ibundle,opbundle(ibundle)%nops
-                if(jumpssofar > avgjumps*testproc)then			
-!					print*,ibundle,jumpssofar, ' resetting  THIS NEEDS REVISION '
-!					if(iproc==0)print*,' distro den1b ',jumpssofar/testproc
-!				if( localjumps > avgjumps)then
-					if(testproc < myprocs)then   ! reset
-					   opbundleend(localproc) = ibundle
-					   localproc = localproc+1					
-					   testproc = testproc+1					
-					   if(ibundle < stopopbundle)then
-					  	  opbundlestart(localproc)=ibundle+1
-					   end if
-!					   localjumps = 0
-!.... AFTER THIS POINT, READJUST THE DISTRIBUTION....		
+contains
+    ! Round nonnegative work counts without converting to real or adding
+    ! half the divisor to a possibly large 64-bit operation count.
+    integer(8) function nearest_count(work,unit)
+        integer(8), intent(in) :: work,unit
+        nearest_count = work/unit
+        if(mod(work,unit) >= unit-unit/2)nearest_count = nearest_count+1
+    end function nearest_count
 
- !                      avgjumps = (totjumps-jumpssofar)/(myprocs-testproc)
-				   else
-!					   avgjumps=localjumps
-				   end if
-			   end if
-			end do
-			opbundleend(localproc)=stopopbundle
-!............. CHECK IF NOT ALL PROCS USED...........................			
-
-			localproc = localproc+1
-			if(fixedprocs)sumprocs = sumprocs + opfragstat(ifrag,ffrag)%nnodes
-			if(fixedprocs .and. localproc > sumprocs)then
-				if(iproc==0)print*,' somehow missed my mark too many procs ',localproc,sumprocs
-			end if
-				
-			
-		end do   ! ffrag		
-	end do  ! ifrag
-
-	return
+    subroutine slice_bundle(b,skip,n,weight)
+        type(bund), intent(inout) :: b
+        integer(8), intent(in) :: skip,n,weight
+        b%njumps = n
+        b%nops = n*weight
+        if(b%optype == 'P1B')then
+            b%pxstart = b%pxstart+skip
+            b%pxend = b%pxstart+n-1
+        else
+            b%nxstart = b%nxstart+skip
+            b%nxend = b%nxstart+n-1
+            b%nsortstart = b%nxstart
+            b%nsortend = b%nxend
+        end if
+    end subroutine slice_bundle
 end subroutine distro_opbundles_over_fragments_onebody_ALT
 
 !========================================================================
@@ -761,6 +512,11 @@ end subroutine distro_opbundles_over_fragments_onebody_ALT
 !  it appears opchar = 'h' is not used but need to confirm
 !
 !  Assumes fragments have already been distributed and assigned
+!
+!  KSM 21Dec2026: 
+!  Both directions are explicit in set1bsectorjumps for these callers.
+!  Keep f and h once per ordered pair. Adding b repeats reverse jumps, so we disable.
+!  The repeats would impact results with truncation enabled - try it!
 !
 !  CALLED BY:
 !    applicator1b
@@ -797,10 +553,12 @@ end subroutine distro_opbundles_over_fragments_onebody_ALT
               call count_create_draft_opbundles_den(draft,ifrag,ffrag,.false.,'P1B','h',nob)
               call count_create_draft_opbundles_den(draft,ifrag,ffrag,.false.,'N1B','f',nob)
               call count_create_draft_opbundles_den(draft,ifrag,ffrag,.false.,'N1B','h',nob)
-	       if(ifrag <= ffrag)then
-              call count_create_draft_opbundles_den(draft,ffrag,ifrag,.false.,'P1B','b',nob)
-              call count_create_draft_opbundles_den(draft,ffrag,ifrag,.false.,'N1B','b',nob)
-           end if
+           !  KSM 21Dec2026:  Adding b repeats reverse jumps
+           !  No affect on results when truncation is off.
+	       !if(ifrag <= ffrag)then
+           !   call count_create_draft_opbundles_den(draft,ffrag,ifrag,.false.,'P1B','b',nob)
+           !   call count_create_draft_opbundles_den(draft,ffrag,ifrag,.false.,'N1B','b',nob)
+           !end if
        end do
 
    end do
@@ -858,11 +616,13 @@ end subroutine distro_opbundles_over_fragments_onebody_ALT
              call count_create_draft_opbundles_den(draft,ifrag,ffrag,.true.,'N1B','f',nob)
              call count_create_draft_opbundles_den(draft,ifrag,ffrag,.true.,'N1B','h',nob)
 !             if(ifrag <= ffrag)then
-	          if(ifrag < ffrag)then
+			 ! KSM 21Dec2026 - Adding b repeats reverse jumps
+			 ! no effect with truncation off.
+	         !if(ifrag < ffrag)then
 
-              call count_create_draft_opbundles_den(draft,ffrag,ifrag,.true.,'P1B','b',nob)
-              call count_create_draft_opbundles_den(draft,ffrag,ifrag,.true.,'N1B','b',nob)
-           end if
+             !  call count_create_draft_opbundles_den(draft,ffrag,ifrag,.true.,'P1B','b',nob)
+             !  call count_create_draft_opbundles_den(draft,ffrag,ifrag,.true.,'N1B','b',nob)
+             !end if
        end do
 
    end do
@@ -1079,51 +839,36 @@ subroutine count_create_draft_opbundles_den(draft,ifrag,ffrag,create,optype,hcha
 end subroutine count_create_draft_opbundles_den
 !===============================================================
 !
-! routine to check ordering of fragments in bundles, checks they are contiguous
-!
+! density_bundles_setup emits (initial, final) fragment pairs in ascending
+! order. Equal neighbors are one run. Empty pairs need no entries.
 subroutine checkbundlefragments
-    use fragments
-	use opbundles
-	use nodeinfo
-	
-	implicit none
-    character(3) :: optype
-	integer :: ibundle
-    integer :: ifrag,ffrag
-	integer :: bstart,bend
-	
-	
-	do ifrag=1,nfragments
-		do ffrag = 1,nfragments
-			bstart = nopbundles+1
-			bend = 0
-			
-			do ibundle = 1,nopbundles
-				if(ifrag == opbundle(ibundle)%ifragment .and. ffrag ==  opbundle(ibundle)%ffragment)then
-					bstart = min(bstart, ibundle)
-					bend = max(bend,ibundle)
-				end if
-				
-			end do
-!			if(bend==0 .and. iproc==0)print*,' fragments ',ifrag,ffrag,' get no bundles '
-			if(bend==0)cycle
-!			if(iproc==0 )print*,' fragments ',ifrag,ffrag,' get bundles ',bstart,bend
-			do ibundle = bstart,bend
-				if(ifrag /= opbundle(ibundle)%ifragment .and. ffrag /=  opbundle(ibundle)%ffragment)then
-					if(iproc==0)then
-						print*,' Non contiguous list of bundles  for fragments ',ifrag,ffrag
-						print*,' start /stop = ',bstart,bend,' but ',ibundle,' has ',opbundle(ibundle)%ifragment,opbundle(ibundle)%ffragment
-					end if
-					
-				end if
-			end do  ! ibundle
-			
-			
-		end do ! ffrag
-		
-	end do ! ifrag	
-!    if(iproc ==0)print*,' FINISHED check contiguiuty of opbundles and fragments '
-	return
+    use fragments, only: nfragments
+    use opbundles, only: opbundle, nopbundles
+    use nodeinfo, only: iproc
+    implicit none
+    integer :: ibundle, ifrag, ffrag, prev_i, prev_f
+
+    ! The list is replicated and only rank zero reports diagnostics.
+    if(iproc /= 0)return
+    prev_i = 0
+    prev_f = 0
+    do ibundle = 1,nopbundles
+        ifrag = opbundle(ibundle)%ifragment
+        ffrag = opbundle(ibundle)%ffragment
+        ! The first bundle of a run already established bounds and order.
+        if(ibundle > 1 .and. ifrag == prev_i .and. ffrag == prev_f)cycle
+        if(ifrag < 1 .or. ifrag > nfragments .or. ffrag < 1 .or. ffrag > nfragments)then
+            print *, 'Invalid fragment pair at bundle ',ibundle,ifrag,ffrag
+            return
+        end if
+        if(ifrag < prev_i .or. (ifrag == prev_i .and. ffrag < prev_f))then
+            print *, 'Out-of-order fragment pairs at bundles ',ibundle-1,ibundle
+            print *, 'Previous pair ',prev_i,prev_f,' current pair ',ifrag,ffrag
+            return
+        end if
+        prev_i = ifrag
+        prev_f = ffrag
+    end do
 end subroutine checkbundlefragments
 
 
