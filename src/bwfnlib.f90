@@ -95,7 +95,7 @@ subroutine wfn_writeeigenvec(filenumber, fg, v, i,e,xj,xt2)  ! formerly writeeig
    integer(kind=basis_prec) :: jl
 #ifdef _MPI
    integer (kind=MPI_OFFSET_KIND) :: offset
-   type(MPI_file) :: my_mpi_file
+   type(MPI_file) :: my_mpi_file = MPI_FILE_NULL
    type(MPI_status) :: status
 #else
     integer :: offset
@@ -1557,9 +1557,11 @@ subroutine wfn_wopen_file_frag(fn, afilename)
    call BMPI_BCAST(wfnfilename, LEN(wfnfilename) , 0, MPI_COMM_WORLD, ierr)
    select case (fn)
    case (13) 
-   call BMPI_FILE_OPEN(MPI_COMM_WORLD, TRIM(wfnfilename), MPI_MODE_WRONLY + MPI_MODE_CREATE, MPI_INFO_NULL, mpifile_out, ierr)
+       call BMPI_FILE_OPEN(MPI_COMM_WORLD, TRIM(wfnfilename), MPI_MODE_WRONLY + MPI_MODE_CREATE, MPI_INFO_NULL, mpifile_out, ierr)
+       my_mpi_file = mpifile_out
    case (14)
-   call BMPI_FILE_OPEN(MPI_COMM_WORLD, TRIM(wfnfilename), MPI_MODE_WRONLY + MPI_MODE_CREATE, MPI_INFO_NULL, mpifile_in, ierr)
+       call BMPI_FILE_OPEN(MPI_COMM_WORLD, TRIM(wfnfilename), MPI_MODE_WRONLY + MPI_MODE_CREATE, MPI_INFO_NULL, mpifile_in, ierr)
+       my_mpi_file = mpifile_in
    case default
    print*,' bad file number ',fn
    		stop
@@ -1571,7 +1573,7 @@ subroutine wfn_wopen_file_frag(fn, afilename)
    end if
    ! truncate the file
 #ifdef _MPI   
-   call BMPI_FILE_SET_SIZE(my_mpi_file, zsize, ierr)
+   !call BMPI_FILE_SET_SIZE(my_mpi_file, zsize, ierr)
 #endif
    
 end subroutine wfn_wopen_file_frag

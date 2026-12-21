@@ -72,6 +72,7 @@ FGCFLAGS = "-c -O2  -cpp" # "-c -O2 -std=legacy -cpp" #  -fbounds-check " # GFOR
 F77CFLAGS =  -c -O2 -cpp #-fbounds-check      #  Fortran 77 compiler directives
 F90CFLAGS      =  -c -O2 -cpp #-fbounds-check    #  Fortran 90 compiler directives
 MPICFLAGS =" -O2 -cpp -D_MPI=1 " 
+GMPICFLAGS =" -g -O2 -cpp -D_MPI=1 -ffast-math -march=native " 
 FGCFLAGS3B =" -c -O2 -cpp -D_BD3=1 " # Fortran 90 compiler directive for including 3-body 
 #INTELCFLAGS    =  -c -O2    # default Intel compiler flags
 PGCFLAGS       ="-c -fast  " # PGI Fortran compiler directives
@@ -267,6 +268,10 @@ sierra-mpi :
 openmp-mpi :
 	$(MAKE) F90=$(MPI90_COMPILER) F77=$(MPI77_COMPILER) F90CFLAGS=$(MPICFLAGS) LFLAGS=$(LFLAGS_all) MP_FLAGS=$(OPENMP_COMPILE) \
 MP_LINK=$(OPENMP_LINK) EX=$(bin_dir)/bigstick-mpi-omp
+
+gopenmp-mpi :
+	$(MAKE) F90=mpifort F77=mpifort F90CFLAGS=$(GMPICFLAGS) LFLAGS=$(LFLAGS_all) MP_FLAGS=-fopenmp \
+MP_LINK=-fopenmp  EX=$(bin_dir)/bigstick-mpi-omp
 
 openmp-mpi-legacy :
 	$(MAKE) F90=$(MPI90_COMPILER) F77=$(MPI77_COMPILER)LFLAGS=$(LFLAGS_ifort) MP_FLAGS=$(OPENMP_LEGACY_COMPILE) \
