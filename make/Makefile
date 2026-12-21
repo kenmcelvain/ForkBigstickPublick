@@ -68,8 +68,9 @@ MPI77_COMPILER_PERLMUTTER= ftn # mpiifort     #  MPI FORTRAN 77 compiler name fo
 OPT_edison="-c -fast -no-ipo"
 OPT_perlmutter="-c -cpp -D_MPI=1 -Ofast -no-pie -fallow-argument-mismatch"
 # NOTE optimization flag -O3 does not seem to speedup
-FGCFLAGS = "-c -O2  -cpp" # "-c -O2 -std=legacy -cpp" #  -fbounds-check " # GFORTRAN COMPILER DIRECTIVE
+FGCFLAGS = "-c -O2  -cpp -ffast-math -march=native " # "-c -O2 -std=legacy -cpp" #  -fbounds-check " # GFORTRAN COMPILER DIRECTIVE
 F77CFLAGS =  -c -O2 -cpp #-fbounds-check      #  Fortran 77 compiler directives
+F77GCFLAGS="-c -O2 -cpp -std=legacy"   # gfortran 77
 F90CFLAGS      =  -c -O2 -cpp #-fbounds-check    #  Fortran 90 compiler directives
 MPICFLAGS =" -O2 -cpp -D_MPI=1 " 
 GMPICFLAGS =" -g -O2 -cpp -D_MPI=1 -ffast-math -march=native " 
@@ -233,7 +234,7 @@ MP_FLAGS=$(OPENMP_PGI) MP_LINK=$(OPENMP_PGI) EX=$(bin_dir)/bigstick-openmp
 gfortran-openmp :
 #	cp $(src_dir)/mpif.h.template $(src_dir)/mpif.h
 #	$(MAKE) F90=$(GFORTRAN_COMPILER) F77=$(GFORTRAN_COMPILER) MP_FLAGS=-fopenmp MP_LINK=-fopenmp MPI_OBJECTS=dummy_MPI_libs.o EX=gbigstick
-	$(MAKE) F90=$(GFORTRAN_COMPILER) F77=$(GFORTRAN_COMPILER) LFLAGS=$(LFLAGS_all) F90CFLAGS=$(FGCFLAGS)   MP_FLAGS=-fopenmp MP_LINK=-fopenmp EX=$(bin_dir)/bigstick-openmp
+	$(MAKE) F90=$(GFORTRAN_COMPILER) F77=$(GFORTRAN_COMPILER) LFLAGS=$(LFLAGS_all) F90CFLAGS=$(FGCFLAGS) F77CFLAGS=$(F77GCFLAGS)   MP_FLAGS=-fopenmp MP_LINK=-fopenmp EX=$(bin_dir)/bigstick-openmp
 #	rm $(src_dir)/mpif.h
 
 gfortran-openmp-3body :
@@ -270,7 +271,7 @@ openmp-mpi :
 MP_LINK=$(OPENMP_LINK) EX=$(bin_dir)/bigstick-mpi-omp
 
 gopenmp-mpi :
-	$(MAKE) F90=mpifort F77=mpifort F90CFLAGS=$(GMPICFLAGS) LFLAGS=$(LFLAGS_all) MP_FLAGS=-fopenmp \
+	$(MAKE) F90=mpifort F77=mpifort F90CFLAGS=$(GMPICFLAGS) F77CFLAGS=$(F77GCFLAGS) LFLAGS=$(LFLAGS_all) MP_FLAGS=-fopenmp \
 MP_LINK=-fopenmp  EX=$(bin_dir)/bigstick-mpi-omp
 
 openmp-mpi-legacy :
@@ -314,7 +315,7 @@ mira-openmp-mpi :
 MP_LINK=$(OPENMP_MIRA_LINK) EX=$(bin_dir)/bigstick-mpi-openmp
 
 clean : 
-	rm *.o *.mod $(bin_dir)/*bigstick*.x 
+	rm *.o *.mod # don't do this, I'm trying to build openmp and mpi! $(bin_dir)/*bigstick*.x 
 
 options  :
 	@echo To see a list of options, make help
