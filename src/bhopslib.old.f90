@@ -109,7 +109,7 @@ subroutine hopmaker
 
    call clocker('hop','sta')
 
-!$omp parallel do private(its,ith) SCHEDULE(STATIC)
+!$omp parallel do default(none) private(its,ith) SCHEDULE(STATIC)
    do its = -1,2
       ith = its
       if (ith < 1)ith = ith-1

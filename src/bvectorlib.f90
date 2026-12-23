@@ -106,7 +106,7 @@ subroutine setup_localvectors
    end if
 
    ! allocate memory for each thread to write to in OpenMP mode
-!$omp parallel
+!$omp parallel default(none) shared(num_threads)
    num_threads = omp_get_num_threads();
 !$omp end parallel
    ompNumThreads = num_threads
@@ -222,7 +222,8 @@ subroutine dnormvec_p(vchar,ipoint,dnorm,smallflag)
         vstop  = v2e
   end if
   
-!$omp parallel do private(il,d), shared(dvec, vstart,vstop), reduction(+ : dnorm) 
+!$omp parallel do default(none) &
+!$omp   private(il,d), shared(dvec, vstart,vstop), reduction(+ : dnorm) 
    do il= vstart,vstop
         d = real(dvec(il),kind=8)
         dnorm = dnorm+d*d
@@ -254,7 +255,8 @@ tdnorm = dnorm
   dnorm = dsqrt(dnorm)
   d = 1.d0 / dnorm
 
-!$omp parallel do private(il), shared(dvec, d, vstart,vstop)
+!$omp parallel do default(none) &
+!$omp   private(il), shared(dvec, d, vstart,vstop)
      do il = vstart,vstop
         dvec(il) = real(dvec(il)*d,kind=lanc_prec)
      end do
@@ -328,7 +330,8 @@ subroutine dvecproj_p(vchar,dsclrprod)
            stop 1   ! prevent uninitialized compiler msg
   end select
 
-!$omp parallel do private(il, d1, d2), shared(vstart,vstop, dvec1, dvec2), reduction(+ : dsclrprod)
+!$omp parallel do default(none) &
+!$omp   private(il, d1, d2), shared(vstart,vstop, dvec1, dvec2), reduction(+ : dsclrprod)
   do il =vstart,vstop
         d1 = real(dvec1(il),kind=8)
         d2 = real(dvec2(il),kind=8)
@@ -336,7 +339,8 @@ subroutine dvecproj_p(vchar,dsclrprod)
   end do
 !$omp end parallel do
 
-!$omp parallel do private(il, d1, d2), shared(vstart,vstop, dvec1, dvec2,dsclrprod)
+!$omp parallel do default(none) &
+!$omp    private(il, d1, d2), shared(vstart,vstop, dvec1, dvec2,dsclrprod)
   do il = vstart,vstop
         d1 = real(dvec1(il),kind=8)
         d2 = real(dvec2(il),kind=8)
@@ -396,15 +400,15 @@ end subroutine dvecproj_p
 
    end select
    dsclrprod = 0.d0
-!$OMP PARALLEL SHARED(dvec1,dvec2,vstart,vstop), PRIVATE(i,d1,d2), REDUCTION(+:dsclrprod)
-!$OMP DO SCHEDULE(STATIC)
+!$OMP PARALLEL DO default(none) &
+!$OMP   SHARED(dvec1,dvec2,vstart,vstop), PRIVATE(i,d1,d2), REDUCTION(+:dsclrprod) &
+!$OMP   SCHEDULE(STATIC)
    do il = vstart,vstop
          d1 = dvec1(il)
          d2 = dvec2(il)
          dsclrprod = dsclrprod+d1*d2
    enddo
-!$OMP END DO
-!$OMP END PARALLEL
+!$OMP END PARALLEL DO
 
    return
 end subroutine dvecdot_p
@@ -443,18 +447,19 @@ end subroutine dvecdot_p
    if(isfragroot .or. nproc==1)then
 	   
 	   if(dotflag)then
-!$OMP PARALLEL SHARED(vec1,vec2,vstart,vstop), PRIVATE(i,d1,d2), REDUCTION(+:dsclrprod)
-!$OMP DO SCHEDULE(STATIC)
+!$OMP PARALLEL DO default(none) &
+!$OMP  SHARED(vec1,vec2,vstart,vstop), PRIVATE(i,d1,d2), REDUCTION(+:dsclrprod) &
+!$OMP  SCHEDULE(STATIC)
    do il = vstart,vstop
          d1 = vec1(il)
          d2 = vec2(il)
          dsclrprod = dsclrprod+d1*d2
    enddo
-!$OMP END DO
-!$OMP END PARALLEL
+!$OMP END PARALLEL DO
      else ! compute the relative entropy also called the Kullbeck-Leibler divergence
-!$OMP PARALLEL SHARED(vec1,vec2,vstart,vstop), PRIVATE(i,d1,d2), REDUCTION(+:dsclrprod)
-!$OMP DO SCHEDULE(STATIC)
+!$OMP PARALLEL DO default(none) &
+!$OMP    SHARED(vec1,vec2,vstart,vstop), PRIVATE(i,d1,d2), REDUCTION(+:dsclrprod) &
+!$OMP    SCHEDULE(STATIC)
 		    do il = vstart,vstop
 		          d1 = vec1(il)
 				  d1 = d1*d1
@@ -463,8 +468,7 @@ end subroutine dvecdot_p
 				  if(d2 < 1.e-9 .or. d1 < 1.e-9)cycle
 		          dsclrprod = dsclrprod + d1*log(d1/d2)
 		    enddo
-!$OMP END DO
-!$OMP END PARALLEL		 
+!$OMP END PARALLEL DO
 		 
 	 end if
 
@@ -845,7 +849,10 @@ if(.not. alpha_before_orthog)then
 !--------- ORTHOGONALIZE AGAINST LAST EIGENVECTOR
 
        otmp = 0.0d0
-!$omp parallel do private(istate, dv1, dv2), shared(ivec,lstart,ldim)reduction(+ : otmp)
+!$omp parallel do default(none) &
+!$omp   private(istate, dv1, dv2) &
+!$omp   shared(ivec,lstart,ldim, v, iter, Lvec) &
+!$omp   reduction(+ : otmp)
      do istate = 1, Ldim
         dv1 = real(Lvec(istate,iter), kind=8)
         dv2 = real(v(Lstart + istate - 1), kind=8)
@@ -860,7 +867,9 @@ else
      dalpha = otmp
 end if
 istate1 = Lstart - 1
-!$omp parallel do private(istate,ivec,vtmp), shared(istate1, sumover, Lvec)
+!$omp parallel do default(none) &
+!$omp   private(istate,ivec,vtmp) &
+!$omp   shared(istate1, sumover, Lvec, iter, dalpha, v, Ldim)
 do istate = 1, Ldim
   vtmp = real(v(istate1+istate),kind=8)
       vtmp = vtmp - dalpha*real(Lvec(istate,iter),kind=8)
@@ -873,7 +882,10 @@ end if
 
 if(iter==1)return
        otmp = 0.0d0
-!$omp parallel do private(istate, dv1, dv2), shared(ivec,lstart,ldim)reduction(+ : otmp)
+!$omp parallel do default(none) &
+!$omp     private(istate, dv1, dv2) &
+!$omp     shared(ivec,lstart,ldim, v, iter, Lvec) &
+!$omp     reduction(+ : otmp)
      do istate = 1, Ldim
         dv1 = real(Lvec(istate,iter-1), kind=8)
         dv2 = real(v(Lstart + istate - 1), kind=8)
@@ -888,7 +900,9 @@ else
      dovlp = otmp
 end if
 istate1 = Lstart - 1
-!$omp parallel do private(istate,ivec,vtmp), shared(istate1, sumover, Lvec)
+!$omp parallel do default(none) &
+!$omp    private(istate,ivec,vtmp) &
+!$omp    shared(istate1, sumover, Lvec, Ldim, dovlp, iter, v)
 do istate = 1, Ldim
   vtmp = real(v(istate1+istate),kind=8)
       vtmp = vtmp - dovlp*real(Lvec(istate,iter-1),kind=8)
@@ -908,7 +922,10 @@ end do
 
   do ivec = 1, iter
      otmp = 0.0d0
-!$omp parallel do private(istate, dv1, dv2), shared(ivec,lstart,ldim)reduction(+ : otmp)
+!$omp parallel do default(none) &
+!$omp      private(istate, dv1, dv2) &
+!$omp      shared(ivec,Lstart,ldim, v, Lvec) &
+!$omp      reduction(+ : otmp)
      do istate = 1, Ldim
         dv1 = real(Lvec(istate,ivec), kind=8)
         dv2 = real(v(Lstart + istate - 1), kind=8)
@@ -942,7 +959,9 @@ end do
 ! NOTE: switched order of loops so can do subtraction in double precision -- CWJ @LLNL, 6/2013
 
 istate1 = Lstart - 1
-!$omp parallel do private(istate,ivec,vtmp), shared(istate1, sumover, Lvec)
+!$omp parallel do default(none) &
+!$omp   private(istate,ivec,vtmp) &
+!$omp   shared(istate1, sumover, Lvec, iter, Ldim, v)
 do istate = 1, Ldim
   vtmp = real(v(istate1+istate),kind=8)
   do ivec = 1, iter
@@ -1025,7 +1044,10 @@ istate1 = Lstart - 1
   do ivec = 1, iter
 
      otmp = 0.0d0
-!$omp parallel do private(istate, istate1, dv1, dv2), reduction(+ : otmp)
+!$omp parallel do default(none) &
+!$omp    private(istate, istate1, dv1, dv2) &
+!$omp    shared(Ldim, Lstart, v, ivec, Lvec) &
+!$omp    reduction(+ : otmp)
      do istate = 1, Ldim
         dv1 = real(Lvec(istate,ivec), kind=8)
         dv2 = real(v(Lstart + istate - 1), kind=8)
@@ -1046,7 +1068,9 @@ istate1 = Lstart - 1
   end if
 
 ! KSM:  made ivec shared.  It was private, which leads to it not being initialized
-!$omp parallel do private(istate,vtmp), shared(istate1, sumover, Lvec, ivec)
+!$omp parallel do default(none) &
+!$omp    private(istate,vtmp) &
+!$omp    shared(istate1, sumover, Lvec, ivec, v, Ldim)
 do istate = 1, Ldim
   vtmp =   real(v(istate1+istate),kind=8)
   vtmp = vtmp -sumover*real(Lvec(istate,ivec),kind=8)
@@ -1096,7 +1120,8 @@ subroutine initialize_final(vchar)
    integer(kind=4) :: omp_get_thread_num, omp_get_num_threads
 
    if(useVec2Thread) then
-!$omp parallel private(i, tid, v2p)  &
+!$omp parallel default(none) &
+!$omp       private(i, tid, v2p)  &
 !$omp       shared(v2s, v2e)         &
 !$omp       shared(vec2threadchunk, vec2threadchunkm1, vec2threadflat)
       tid = omp_get_thread_num();

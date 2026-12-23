@@ -81,7 +81,12 @@ subroutine applyP1Bdenbundled_g (startbundle,endbundle )
 ! OMP ADDED 7.9.5; 
 ! OMP disabled 7.9.7; appears to cause problems in some W-truncated cases see note Sept 7, 2020
 ! however reinstated 7.11.0; appears to work
-!$OMP parallel do private(a,b,statei,statef,statei0,statef0,csd,xme), reduction(+:p1bopme),firstprivate(ncstates,csd_index)
+!$omp parallel do default(none) &
+!$omp   private(a,b,statei,statef,statei0,statef0,csd,xme) &
+!$omp   firstprivate(ncstates,csd_index) &
+!$omp   shared(p1b_phase, p1b_fsd, p1b_isd, p1b_cop, p1b_dop) &
+!$omp   shared(vec1, vec2, cstride, xjmpstart, xjmpend) &
+!$omp   reduction(+:p1bopme)
      do xjmp = xjmpstart,xjmpend
 !--------- FETCH MATRIX ELEMENT
         a    = p1b_cop(xjmp) 
@@ -92,7 +97,7 @@ subroutine applyP1Bdenbundled_g (startbundle,endbundle )
         statef0 = p1b_fsd(xjmp)+csd_index   ! CWJ final PSD + initial NSD
 !------------- LOOP OVER CONJUGATE SDs ------------------------
 !  In this case, OpenMP seems to  just slow things down
-!!$OMP parallel do private(statei,statef), reduction(+:xme)
+!!$OMP parallel do default(none)  private(statei,statef), reduction(+:xme)
            do csd = 1,ncstates
               statei = statei0+cstride*(csd)
               statef = statef0+cstride*(csd)
@@ -104,8 +109,14 @@ subroutine applyP1Bdenbundled_g (startbundle,endbundle )
     case('b')
    !--------- LOOP OVER 1-BODY JUMPS IN THIS SECTOR JUMPS.............
 !... ALSO DISABLED in 7.9.7
-!$OMP parallel do private(a,b,statei,statef,statei0,statef0,csd,xme), reduction(+:p1bopme),firstprivate(ncstates,csd_index)
-   
+!$omp parallel do default(none)  &
+!$omp   firstprivate(ncstates,csd_index) &
+!$omp   private(a,b,statei,statef,statei0,statef0,csd,xme) &
+!$omp   shared(p1b_phase) &
+!$omp   shared(vec1, vec2) &
+!$omp   shared(cstride, p1b_fsd, p1b_isd, p1b_cop, p1b_dop) &
+!$omp   shared(xjmpstart, xjmpend) &
+!$omp   reduction(+:p1bopme) 
      do xjmp = xjmpstart,xjmpend
 !--------- FETCH MATRIX ELEMENT
         a    = p1b_cop(xjmp) 
@@ -115,7 +126,7 @@ subroutine applyP1Bdenbundled_g (startbundle,endbundle )
         statei0 = p1b_isd(xjmp)+csd_index   ! CWJ initial PSD + initial NSD
         statef0 = p1b_fsd(xjmp)+csd_index   ! CWJ final PSD + initial NSD
 !------------- LOOP OVER CONJUGATE SDs ------------------------
-!!$OMP parallel do private(statei,statef), reduction(+:xme)
+!!$OMP parallel do default(none) private(statei,statef), reduction(+:xme)
         do csd = 1,ncstates
               statei = statei0+cstride*(csd)
               statef = statef0+cstride*csd			
@@ -124,6 +135,7 @@ subroutine applyP1Bdenbundled_g (startbundle,endbundle )
         enddo  ! csd
         p1bopme(b,a) = p1bopme(b,a)+ xme*p1b_phase(xjmp)
     end do ! xjmp
+!$omp end parallel do
 
 !   case ('h')
 !--------- LOOP OVER 1-BODY JUMPS IN THIS SECTOR JUMPS.............
@@ -231,7 +243,12 @@ subroutine applyN1Bdenbundled_g (startbundle,endbundle )
 !--------- LOOP OVER 1-BODY JUMPS IN THIS SECTOR JUMPS.............
 !--------- OUTER LOOP OVER NEUTRON JUMPS ---------
 ! disabled in 7.9.7 to avoid crashes
-!$OMP parallel do private(a,b,statei,statef,statei0,statef0,csd,xme), reduction(+:n1bopme),firstprivate(csd_index,ncstates)
+!$omp parallel do default(none) &
+!$omp   firstprivate(csd_index,ncstates) &
+!$omp    private(a,b,statei,statef,statei0,statef0,csd,xme) &
+!$omp    shared(n1b_phase, n1b_fsd, n1b_isd, n1b_dop, n1b_cop) &
+!$omp    shared(vec1, vec2, pstride, xjmpstart, xjmpend) &
+!$omp    reduction(+:n1bopme)
      do xjmp = xjmpstart,xjmpend
 !--------- FETCH MATRIX ELEMENT
         a    = n1b_cop(xjmp) 
@@ -242,7 +259,9 @@ subroutine applyN1Bdenbundled_g (startbundle,endbundle )
         statef0 = n1b_fsd(xjmp)+csd_index   ! CWJ final PSD + initial PSD
 
 !------------- LOOP OVER CONJUGATE PROTON SDs ------------------------
-!!$OMP parallel do private(statei,statef), reduction(+:xme)
+!!$omp parallel do default(none) &
+!!$omp    private(statei,statef) &
+!!$omp     reduction(+:xme)
 
         do csd = 1,ncstates
             statei = statei0+pstride*(csd-1)
@@ -252,13 +271,20 @@ subroutine applyN1Bdenbundled_g (startbundle,endbundle )
         enddo  ! csd
         n1bopme(a,b) = n1bopme(a,b)+ xme*n1b_phase(xjmp)
     end do ! xjmp
+!$omp end parallel do
 
     case('b')
 !--------- LOOP OVER 1-BODY JUMPS IN THIS SECTOR JUMPS.............
 ! OMP ADDED 7.9.5
 ! OMP disabled 7.9.7 to address bug in some cases  see note Sept 7, 2020
 ! however reinstated in 7.11.0; not clear if bug is fixed...
-!$OMP parallel do private(a,b,statei,statef,statei0,statef0,csd,xme), reduction(+:n1bopme),firstprivate(csd_index,ncstates)
+!$omp parallel do default(none) &
+!$omp    firstprivate(csd_index,ncstates) &
+!$omp    private(a,b,statei,statef,statei0,statef0,csd,xme) &
+!$omp    shared(n1b_phase, n1b_fsd, n1b_isd, vec2, vec1) &
+!$omp    shared(n1b_dop, n1b_cop) &
+!$omp    shared(pstride, xjmpstart, xjmpend) &
+!$omp    reduction(+:n1bopme)
      do xjmp = xjmpstart,xjmpend
 !--------- FETCH MATRIX ELEMENT
         a    = n1b_cop(xjmp) 
@@ -268,7 +294,7 @@ subroutine applyN1Bdenbundled_g (startbundle,endbundle )
         statei0 = n1b_isd(xjmp)+csd_index   ! CWJ initial PSD + initial NSD
         statef0 = n1b_fsd(xjmp)+csd_index   ! CWJ final PSD + initial NSD
 !------------- LOOP OVER CONJUGATE SDs ------------------------
-!!$OMP parallel do private(statei,statef), reduction(+:xme)
+!!$OMP parallel do default(none) private(statei,statef), reduction(+:xme)
         do csd = 1,ncstates
             statei = statei0+pstride*(csd-1)
             statef = statef0+pstride*(csd-1)
@@ -278,6 +304,7 @@ subroutine applyN1Bdenbundled_g (startbundle,endbundle )
         n1bopme(b,a) = n1bopme(b,a)+ xme*n1b_phase(xjmp)
 		
     end do ! xjmp
+!$omp end parallel do
 
 !   case ('h')
 !--------- LOOP OVER 1-BODY JUMPS IN THIS SECTOR JUMPS.............

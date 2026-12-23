@@ -110,14 +110,18 @@ subroutine getLoadDist()
   myoffmax = v2s
   needInit = .true.
   
-!$omp parallel do schedule(dynamic, 1) &
-!$omp private(xjmpstart, xjmpend, psdstart, psdend, pjmpstart, pjmpend) &
-!$omp private(ibundle, xjmp, pjmp, psdf, psdi) &
-!$omp private(p2b_1sd, p2b_2sd, n2b_1sd, n2b_2sd) &
-!$omp firstprivate(needInit) &
-!$omp private(is, fs, ncxsd) &  
-!$omp reduction(max : myoffmax) &
-!$omp reduction(min : myoffmin)  
+!$omp parallel do default(none) &
+!$omp   private(xjmpstart, xjmpend, psdstart, psdend, pjmpstart, pjmpend) &
+!$omp   private(ibundle, xjmp, pjmp, psdf, psdi) &
+!$omp   private(p2b_1sd, p2b_2sd, n2b_1sd, n2b_2sd) &
+!$omp   firstprivate(needInit) &
+!$omp   private(is, fs, ncxsd) &  
+!$omp   shared(p1b_isd, p1b_fsd, n2b_isd, n2b_fsd, p2b_isd, p2b_fsd) &
+!$omp   shared(call_spe, pstart, xsd) &
+!$omp   shared(opbundle, v2s, v2e, startbundle, endbundle) &
+!$omp   reduction(max : myoffmax) &
+!$omp   reduction(min : myoffmin) &
+!$omp   schedule(dynamic, 1)
   do ibundle = startbundle, endbundle
 !	 if(opbundle(ibundle)%annexed)cycle
 	  
@@ -216,16 +220,22 @@ subroutine getLoadDist()
 if (verbose_ompham) write(*, 120) "p1b_isd ", iproc, size(p1b_isd), size(p1b_fsd), size(n1b_isd), size(n1b_fsd)
 120 format(a8, i4, 4i12)
 
-!$omp parallel do schedule(dynamic, 1) &
-!$omp private(localwt, xjmpstart, xjmpend, csdstart, csdend, cstride, ncstates, csd_index) &
-!$omp private(ibundle, xjmp, psdf, csd, nsd, statef, which) &
-!$omp private(psdstart, psdend, pstride, ip)  &
-!$omp private(nsdstart, nsdend, in) &
-!$omp private(pjmpstart, pjmpend, njmpstart, njmpend, pjmp, njmp, nsdf, psdi, nsdi) &
-!$omp private(which0) &
-!$omp private(p2b_1sd, p2b_2sd, n2b_1sd, n2b_2sd) &
-!$omp reduction(+ : bucket) &
-!$omp reduction(+ : bucketw)
+!$omp parallel do default(none) &
+!$omp   private(localwt, xjmpstart, xjmpend, csdstart, csdend, cstride, ncstates, csd_index) &
+!$omp   private(ibundle, xjmp, psdf, csd, nsd, statef, which) &
+!$omp   private(psdstart, psdend, pstride, ip)  &
+!$omp   private(nsdstart, nsdend, in) &
+!$omp   private(pjmpstart, pjmpend, njmpstart, njmpend, pjmp, njmp, nsdf, psdi, nsdi) &
+!$omp   private(which0) &
+!$omp   private(p2b_1sd, p2b_2sd, n2b_1sd, n2b_2sd) &
+!$omp   shared(p1b_isd, p1b_fsd, opwtPNb, opwtPN) &
+!$omp   shared(nstart, opwtNN, opwtSPE, call_spe, pstart) &
+!$omp   shared(bksize, myoffmin, opwtPPb, opwtPP) &
+!$omp   shared(n2b_isd, n2b_fsd, p2b_isd, p2b_fsd) &
+!$omp   shared(opbundle, startbundle, endbundle) &
+!$omp   reduction(+ : bucket) &
+!$omp   reduction(+ : bucketw) &
+!$omp   schedule(dynamic, 1)
   do ibundle = startbundle, endbundle
 !	 if(opbundle(ibundle)%annexed)cycle
 	  
@@ -504,15 +514,21 @@ end if
     startbundle = opbundlestart(iproc)
     endbundle = opbundleend(iproc)
 
-!$omp parallel do schedule(dynamic, 1) &
-!$omp private(ibundle, is, fs, ncxsd) &
-!$omp private(p2b_1sd, p2b_2sd, n2b_1sd, n2b_2sd) &
-!$omp private(psdstart, psdend, pstride, nsdstart, nsdend) &
-!$omp private(curt, ip, statef)  &
-!$omp private(xjmpstart, xjmpend, csdstart, csdend, cstride) &
-!$omp private(flag, i, psdf, xjmp, j, tmpi) &
-!$omp private(pjmpstart, pjmpend, njmpstart, njmpend, pjmp, psdi) &    
-!$omp reduction(+ : count)    
+!$omp parallel do default(none) &
+!$omp   private(ibundle, is, fs, ncxsd) &
+!$omp   private(p2b_1sd, p2b_2sd, n2b_1sd, n2b_2sd) &
+!$omp   private(psdstart, psdend, pstride, nsdstart, nsdend) &
+!$omp   private(curt, ip, statef)  &
+!$omp   private(xjmpstart, xjmpend, csdstart, csdend, cstride) &
+!$omp   private(flag, i, psdf, xjmp, j, tmpi) &
+!$omp   private(pjmpstart, pjmpend, njmpstart, njmpend, pjmp, psdi) &    
+!$omp   shared(p1b_isd,p1b_fsd, n1b_fsd) &
+!$omp   shared(bucketw, mybasisstart, mybasisstop, iproc, pstart, xsd) &
+!$omp   shared(threadstart, threadstop, ompNumThreads, call_spe) &
+!$omp   shared(n2b_isd, n2b_fsd, p2b_isd, p2b_fsd) &
+!$omp   shared(opbundle, startbundle, endbundle) &
+!$omp   reduction(+ : count)    &
+!$omp   schedule(dynamic, 1)
     do ibundle = startbundle, endbundle
 !	   if(opbundle(ibundle)%annexed)cycle	
        
@@ -959,21 +975,32 @@ subroutine applyHbundled_omp(vchar)
   call clocker('hmu','sta')
   
 
-!$omp parallel &
-!$omp private(ibundle, mythread, fs, bleft, bright)  &
-!$omp private(psdstart, psdend, nsdstart, nsdend, csdstart, csdend)  &
-!$omp private(ip, pspe, statef, in, nspe, statei) &
-!$omp private(cstride, xjmpstart, xjmpend, xjmp) &
-!$omp private(istart, iend, csd, psd) &
-!$omp private(Xoplabel, xme) &
-!$omp private(hchar) & 
-!$omp private(ncstates, csd_index, nsd, psdi, psdf, nsdf, nsdi) &
-!$omp private(pjmpstart, pjmpend, njmpstart, njmpend, pjmp, njmp) &
-!$omp private(phasep, phasen, a, b, c, d) &
-!$omp private(coplabel, doplabel) &
-!$omp private(p2b_1sd, p2b_2sd, n2b_1sd, n2b_2sd) &
-!$omp private(i, t12, elapsed) &
-!$omp reduction(+ : timers) 
+!$omp parallel default(none) &
+!$omp   private(ibundle, mythread, fs, bleft, bright)  &
+!$omp   private(psdstart, psdend, nsdstart, nsdend, csdstart, csdend)  &
+!$omp   private(ip, pspe, statef, in, nspe, statei) &
+!$omp   private(cstride, xjmpstart, xjmpend, xjmp) &
+!$omp   private(istart, iend, csd, psd) &
+!$omp   private(Xoplabel, xme) &
+!$omp   private(hchar) & 
+!$omp   private(ncstates, csd_index, nsd, psdi, psdf, nsdf, nsdi) &
+!$omp   private(pjmpstart, pjmpend, njmpstart, njmpend, pjmp, njmp) &
+!$omp   private(phasep, phasen, a, b, c, d) &
+!$omp   private(coplabel, doplabel) &
+!$omp   private(p2b_1sd, p2b_2sd, n2b_1sd, n2b_2sd) &
+!$omp   private(i, t12, elapsed) &
+!$omp   shared(n1b_isd, n1b_phase,n1b_dop, n1b_cop, n1b_fsd, p1b_dop, p1b_cop) &
+!$omp   shared(hmatpn, dpnpair, cpnpair, p1b_phase, p1b_fsd, p1b_isd) &
+!$omp   shared(n2b_me, p2b_me, n2b_phase, p2b_phase, n2b_op, p2b_op, p2b_isd, p2b_fsd) &
+!$omp   shared(n2b_isd, n2b_fsd) &
+!$omp   shared(hmatnn, hmatpp, xsd) &
+!$omp   shared(mybasisstop, mybasisstart) &
+!$omp   shared(ompNumThreads, storexxmesjumps, thrtimers) &
+!$omp   shared(vecin, vecout) &
+!$omp   shared(pspe_h, nspe_h, nstart, pstart) &
+!$omp   shared(threadStart, threadStop) &
+!$omp   shared(opbundle, opbundlestart, opbundleend, iproc) &
+!$omp   reduction(+ : timers) 
         
   mythread = omp_get_thread_num()
   do ibundle = opbundlestart(iproc), opbundleend(iproc)
@@ -1588,9 +1615,10 @@ end if
   if(useVec2Thread) then
      ! the schedule here is static with a chunksize.  This make sense
      ! because each chunk will have predictable runtime
-!$omp parallel do                      &
+!$omp parallel do default(none)                     &
 !$omp    private(i, j, tid, sum)          &
-!$omp    shared(vec2threadflat, v2s, v2e)  &
+!$omp    shared(vec2threadend, vec2threadflat, vec2threadchunk, v2s, v2e)  &
+!$omp    shared(vec2) &
 !$omp    schedule(static, 1024)
      do i = v2s, v2e
         sum = vec2(i)
@@ -1714,13 +1742,20 @@ subroutine applyhPPbundled_omp (vchar,hchar,startbundle,endbundle )
      p2b_2sd => p2b_isd
   endif
 
-!$omp parallel private(ibundle, fs, bleft, bright)  &
+!$omp parallel default(none) &
+!$omp          private(ibundle, fs, bleft, bright)  &
 !$omp          private(xjmp, Xoplabel, xme, nsd)    &
 !$omp          private(mythread) &
 !$omp          private(istart, iend, csd, csd_index, statef, statei)  &
 !$omp          private(psdi, psdf)  &
 !$omp          private(csdstart, csdend, xjmpstart, xjmpend, cstride) &
-!$omp          private(ncstates) 
+!$omp          private(ncstates)  &
+!$omp          shared(p2b_me, p2b_1sd, p2b_phase, p2b_op, p2b_2sd) &
+!$omp          shared(hmatpp, nstart, xsd) &
+!$omp          shared(mybasisstart,mybasisstop) &
+!$omp          shared(storexxmesjumps, hchar) &
+!$omp          shared(opbundle, startbundle, endbundle) &
+!$omp          shared(vecin, vecout)
   do ibundle = startbundle,endbundle
       if(opbundle(ibundle)%optype /= 'PP')cycle
       if(opbundle(ibundle)%hchar /= hchar )cycle
@@ -1900,7 +1935,8 @@ subroutine applyhNNbundled_omp (vchar,hchar,startbundle,endbundle )
 ! firstprivate gives each thread its own copy, but initializes it
 ! this is   better than shared for read-only vars
 
-!$omp parallel private(ibundle, fs, bleft, bright)        &
+!$omp parallel default(none) &
+!$omp         private(ibundle, fs, bleft, bright)        &
 !$omp         private(mythread)       &
 !$omp         private(csdstart, csdend, cstride)          &
 !$omp         private(xjmpstart, xjmpend, ncstates)       &
@@ -1909,6 +1945,14 @@ subroutine applyhNNbundled_omp (vchar,hchar,startbundle,endbundle )
 !$omp         private(xjmp, Xoplabel, xme)                &
 !$omp         private(statei, statef)                     &
 !$omp         private(statef_start, statef_end)           &
+!$omp         shared(iproc) &
+!$omp         shared(mybasisstart, mybasisstop) &
+!$omp         shared(n2b_me, n2b_2sd, n2b_1sd, n2b_phase, n2b_op) &
+!$omp         shared(vecin, vecout) &
+!$omp         shared(hmatnn, pstart, xsd) &
+!$omp         shared(storexxmesjumps, hchar) &
+!$omp         shared(threadstart, threadstop) &
+!$omp         shared(opbundle) &
 !$omp         firstprivate(startbundle, endbundle)        
 
    do ibundle = startbundle,endbundle
@@ -2034,8 +2078,10 @@ subroutine applyhPNbundled_omp (vchar,hchar,startbundle,endbundle )
    vecin  => vec1
    vecout => vec2
 
+! Ken 22Dec2026:  missed private vars:   nnjmps_thread, startn_thread
 ! schedule is dynamic because runtime per step is variable
-!$omp parallel private(ibundle, fs, bleft, bright)           &
+!$omp parallel default(none) &
+!$omp     private(ibundle, fs, bleft, bright)           &
 !$omp     private(mythread)                          &
 !$omp     private(pjmpstart, pjmpend, njmpstart, njmpend)       &
 !$omp     private(numpthreads, numnthreads)                     &
@@ -2043,7 +2089,17 @@ subroutine applyhPNbundled_omp (vchar,hchar,startbundle,endbundle )
 !$omp     private(pjmp, njmp, psdi, psdf)                       &
 !$omp     private(a, b, c, d)                                   &
 !$omp     private(phasep, phasen, coplabel, doplabel)           &
-!$omp     private(xme, nsdi, nsdf, statei, statef)              
+!$omp     private(xme, nsdi, nsdf, statei, statef)              &
+!$omp     private(nnjmps_thread, startn_thread)                 &
+!$omp     shared(hmatpn) &
+!$omp     shared(n1b_isd, n1b_phase, n1b_dop, n1b_cop, n1b_fsd) &
+!$omp     shared(p1b_dop, p1b_cop, p1b_phase, p1b_fsd, p1b_isd) &
+!$omp     shared(dpnpair, cpnpair) &
+!$omp     shared(mybasisstart, mybasisstop) &
+!$omp     shared(xsd) &
+!$omp     shared(hchar) &
+!$omp     shared(opbundle, startbundle, endbundle) &
+!$omp     shared(vecin, vecout)
 
    do ibundle = startbundle,endbundle
       if(opbundle(ibundle)%optype /= 'PN')cycle
@@ -2197,9 +2253,14 @@ subroutine applySPEbundled_omp(vchar,startbundle,endbundle )
 ! note: first private says that each such private copy is initialized with 
 ! the value before the parallel pragma
 
-!$omp parallel private(ibundle,fs, bleft, bright, ip,in,pspe,nspe,statef) & 
-!$omp  private(psdstart, psdend, nsdstart, nsdend)        &
-!$omp  private(mythread)                              
+!$omp parallel default(none) &
+!$omp    private(ibundle,fs, bleft, bright, ip,in,pspe,nspe,statef) & 
+!$omp    private(psdstart, psdend, nsdstart, nsdend)        &
+!$omp    private(mythread)    &                          
+!$omp    shared(opbundle, startbundle, endbundle) &
+!$omp    shared(vecin, vecout) &
+!$omp    shared(threadstop, threadstart) &
+!$omp    shared(xsd, pspe_h, nspe_h, nstart, pstart)
    do ibundle = startbundle,endbundle
       if(opbundle(ibundle)%optype /= 'SPE')cycle
 !	  if(opbundle(ibundle)%annexed)cycle

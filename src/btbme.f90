@@ -1328,7 +1328,8 @@ end subroutine prepare_to_uncoupleXXtbme
 	  
 !--- NOTE THERE IS SOME BUG IN THE OPENMP WHICH I CANNOT TRACK DOWN--
 
-!!$omp parallel do private (m,par,ppar,iref,istart,cpair,dpair,itbme, & 
+!!$omp parallel do default(none) &
+!!$omp           private (m,par,ppar,iref,istart,cpair,dpair,itbme, & 
 !!$omp                     ia,ib,ic,id,i,j,k,l,mi,mj,mk,ml,ji,jj,jk,jl, &
 !!$omp                      ith,jth,kth,lth,isps,jsps,ksps,lsps,phaseij,phasekl, &
 !!$omp                      itmp,pcref,pcstart,indx,jmin,jmax,jtot, &

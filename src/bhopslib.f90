@@ -109,7 +109,9 @@ subroutine hopmaker
 
    call clocker('hop','sta')
 
-!!$omp parallel do private(its,ith) SCHEDULE(STATIC)
+!!$omp parallel do default(none) &
+!!$omp   private(its,ith) &
+!!$omp   schedule(static)
    do its = -1,2
       ith = its
       if (ith < 1)ith = ith-1
@@ -436,8 +438,10 @@ subroutine shiva(ith)
   ndbhops = 0
   ndjumps = 0
   countbhops = 0
-!$OMP PARALLEL DO private(nh,nhaiku,occcom,i,iarray,occgroup,ndbhops)
-!!$OMP PARALLEL DO private(nh,nhaiku,i,ndbhops)
+!$omp parallel do default(none) &
+!$omp   private(nh,nhaiku,occcom,i,iarray,occgroup,ndbhops) &
+!$omp   shared(ngroups, countbhops, hspsqn, nhspsmax, maxNh, ith) &
+!$omp   shared(nhblocks, hblock)
   do iblock = 1, nhblocks  ! loop over all blocks
 	  ndbhops = 0
      nh      = hblock(ith)%list(iblock)%nh
@@ -463,6 +467,7 @@ subroutine shiva(ith)
      end do !i
 	 countbhops(iblock)=ndbhops
   enddo ! iblock
+!$omp end parallel do
   
   ndbhops = 0
   do iblock = 1,nhblocks
@@ -483,11 +488,16 @@ subroutine shiva(ith)
 
   n = 0
   ndjumps = 0
-!$OMP PARALLEL DO private(n,occcom,iarray,occgroup,groupmap,fmap), SCHEDULE(dynamic),reduction(+:ndjumps)  
+!$omp parallel do default(none) &
+!$omp   private(n,occcom,iarray,occgroup,groupmap,fmap) &
+!$omp   schedule(dynamic) &
+!$omp   shared(nhblocks, ith, nword, it, countbhops) &
+!$omp   reduction(+:ndjumps)  
   do iblock = 1, nhblocks  ! loop over all blocks
 	  n = countbhops(iblock)
 	  call shiva_sub(n,ith,iblock,nword(it),occcom,iarray,occgroup,groupmap,fmap,ndjumps)
   enddo ! iblock
+!$omp end parallel do
 
   if( verbose_hops .and. iproc == 0 ) then
      print*,' '
@@ -853,7 +863,10 @@ subroutine shiva2(ith)
   ndbhops = 0
   ndjumps = 0
 
-!$OMP PARALLEL DO private(nh,nhaiku,occcom,i,iarray,occgroup,ndbhops)
+!$omp parallel do default(none) &
+!$omp    private(nh,nhaiku,occcom,i,iarray,occgroup,ndbhops) &
+!$omp    shared(nhblocks, hblock, maxNh, nhspsmax, hspsqn, ngroups) &
+!$omp    shared(countbhops, ith)
   do iblock = 1, nhblocks  ! loop over all blocks
 	  ndbhops = 0
      nh      = hblock(ith)%list(iblock)%nh

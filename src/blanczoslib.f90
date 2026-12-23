@@ -1277,7 +1277,9 @@ if(get_JT)then                                           !added 7.6.8
         ! approximate eigenvectors in the untruncated space by taking the linear
         ! combination of lvec(:, i) with weights being the component of the eigenvector.
         !
-!$omp parallel do private(tmpvec,i,j,dtmp), shared(eiglvec, Lvec)
+!$omp parallel do default(none) &
+!$omp   private(tmpvec,i,j,dtmp) &
+!$omp   shared(eiglvec, Ldim, Lvec, iter, nkeep)
         do k = 1,Ldim     ! each row (labeled by kl) can be transformed independently
            dtmp = 0.d0
            do i = 1,nkeep
@@ -1416,8 +1418,9 @@ if(get_JT)then                                           !added 7.6.8
            ! need data on both sides:  note that nodes don't have the same slices on both sides
            call br_load_vec2_from_vec1()
         else
-!$omp parallel do private(istate, k)                               &
-!$omp              shared(Lstart, Ldim, vec1, Lvec, jvec, da)
+!$omp parallel do default(none) &
+!$omp    private(istate, k)                               &
+!$omp    shared(Lstart, Ldim, vec1, Lvec, jvec, da)
            do istate = 1, Ldim
               k = Lstart + istate - 1
               vec1(k) = vec1(k) + real(Lvec(istate,jvec),kind=8)*da
@@ -1801,7 +1804,9 @@ end if
 !................IF STORING LANCZOS IN CORE .....
   if(storelanczosincore1 .or. storelanczosincoreMPI)then
 
-!$omp parallel do private(tmpvec,i,j,dtmp), shared(eiglvec, Lvec,nthick,iter,Ldim)
+!$omp parallel do default(none) &
+!$omp   private(tmpvec,i,j,dtmp) &
+!$omp   shared(eiglvec, Lvec,nthick,iter,Ldim)
      do kl = 1,Ldim     ! each row (labeled by kl) can be transformed independently
         dtmp = 0.d0
         do i = 1,nthick
@@ -2079,7 +2084,9 @@ over_lap = 0.d0
 !................IF STORING LANCZOS IN CORE .....
   if(storelanczosincore1 .or. storelanczosincoreMPI)then
 
-!$omp parallel do private(tmpvec,i,j,dtmp), shared(eiglvec, Lvec,nthick,iter,Ldim)
+!$omp parallel do default(none) &
+!$omp    private(tmpvec,i,j,dtmp) &
+!$omp    shared(eiglvec, Lvec,nthick,iter,Ldim)
      do kl = 1,Ldim     ! each row (labeled by kl) can be transformed independently
         dtmp = 0.d0
         do i = 1,nthick

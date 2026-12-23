@@ -527,16 +527,13 @@ subroutine br_remove_prev_overlap_in_placev2(ivec,jvec,a)
 #endif   
 !   br_reg = br_reg - a * br_histbuf(ostart:ostop, br_histpos)
 ! tried using pointer into br_histbuf,   Intel 12.0 fails.
-!$omp parallel do &
+!$omp parallel do default(none) &
 !$omp    private(istate) &
 !$omp    firstprivate(a, ostart, ostop) &
-!$omp    shared(br_reg)
-
-
+!$omp    shared(br_reg, br_histbuf, jvec, ivec)
    do istate = ostart, ostop
       br_histbuf(istate,jvec) = br_histbuf(istate,jvec) - real(a * br_histbuf(istate,ivec), kind=lanc_prec)
    end do
-
 !omp end parallel do
    return
 end subroutine br_remove_prev_overlap_in_placev2

@@ -218,13 +218,13 @@ subroutine sort1bjumps(ndim,x1b_isd,x1b_fsd,x1b_cop,x1b_dop,x1b_phase)
       stride = strides(k)
       if(stride > ndim) cycle
       ! only off should be private
-!$OMP PARALLEL DEFAULT(SHARED) PRIVATE(off)
-!$OMP DO SCHEDULE(STATIC)
+!$omp parallel do default(shared) &
+!$omp   private(off) &
+!$omp   schedule(static)
       do off=0, stride-1
          call sort1bjumps_ins(off,stride,ndim,x1b_isd,x1b_fsd,x1b_cop,x1b_dop,x1b_phase)
       end do
-!$OMP END DO
-!$OMP END PARALLEL
+!$omp end parallel do
    end do
 
    ! check that sort worked
@@ -529,7 +529,7 @@ subroutine set_bundledXY_threadstart
    integer :: aerr
    if(iproc==0)print*,' SORTING THREADS '
    
-!$omp parallel shared(num_threads)  
+!$omp parallel default(none) shared(num_threads)  
    num_threads = omp_get_num_threads()
 !$omp end parallel
 

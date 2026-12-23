@@ -240,7 +240,9 @@ subroutine survey_geneologies(it, nbody,iprocs)
    allocate(descent%sector(nsectors(it)), stat=aerr)
    if(aerr /= 0) call memerror("survey_geneologies 2")
    call clocker('des','sta')
-!$OMP PARALLEL DO SCHEDULE(STATIC)
+!$omp PARALLEL DO default(none)  &
+!$omp shared(nsectors, it, nbody, descent) &
+!$omp SCHEDULE(STATIC)
    do is = 1,nsectors(it)
 !--- CHECK WHETHER SECTORS BELONG TO THIS PROCESSOR --
 

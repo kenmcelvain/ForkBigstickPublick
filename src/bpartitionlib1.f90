@@ -959,8 +959,11 @@ do parp = 1,2
        wp = Xconfiginfo(1)%parinfo(parp)%wlist(iwp)
 !       localdim=0
 !.......... LOOP OVER PROTON CONFIGURATIONS
-!!$OMP parallel do private(ip,iwn,wn,in,tmpdim,e0tmp)  &
-!!$OMP firstprivate(porbarray,norbarray,narray,parray) reduction(+:e0tot,localdim)
+! Ken 22Dec2026:  added default(none) if you want to debug why OMP fails
+!!$OMP parallel do default(none) &
+!!$OMP   private(ip,iwn,wn,in,tmpdim,e0tmp)  &
+!!$OMP   firstprivate(porbarray,norbarray,narray,parray)  &
+!!$OMP   reduction(+:e0tot,localdim)
        do ip = Xconfiginfo(1)%parinfo(parp)%wstart(iwp), Xconfiginfo(1)%parinfo(parp)%wstop(iwp)
           if(calc_centroid)then  ! unravel occupations
               if(np(1) >0)then

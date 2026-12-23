@@ -332,10 +332,13 @@ subroutine applyobsPPbundled ( ibundle,ivec )
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
 
-!$omp parallel do reduction(+:xj2,xt2) &
-!$omp private(csd,xjmp,xoplabel,xme,xtme,state1,state2,vmult,nsd) &
-!$omp shared(csdstart,csdend,hmatpp,otherobs,hfactor) & 
-!$omp shared(p2b_op,p2b_phase,p2b_isd,p2b_fsd,vec1,vec2)
+!$omp parallel do default(none) &
+!$omp   private(csd,xjmp,xoplabel,xme,xtme,state1,state2,vmult,nsd) &
+!$omp   shared(csdstart,csdend,hmatpp,otherobs,hfactor) & 
+!$omp   shared(p2b_op,p2b_phase,p2b_isd,p2b_fsd,vec1,vec2) &
+!$omp   shared(vecout, vecin) &
+!$omp   shared(xjmpstart,xjmpend, nstart) &
+!$omp   reduction(+:xj2,xt2)
   do csd = csdstart,csdend
      nsd = nstart(csd)
 !--------- LOOP OVER 2-BODY JUMPS IN THIS SECTOR JUMPS.............
@@ -432,10 +435,12 @@ subroutine applyobsNNbundled ( ibundle,ivec )
 !--------- OUTER LOOP OVER CONJUGATE PROTON SDs---------
 !          this makes for simple OpenMP threading
 !       NOTE CSTRIDE OVER PROTON SDs 
-!$omp parallel do reduction(+:xj2,xt2) &
-!$omp private(csd,xjmp,xoplabel,xme,xtme,state1,state2,vmult,psd) &
-!$omp shared(csdstart,csdend,hmatnn,otherobs,hfactor) & 
-!$omp shared(n2b_op,n2b_phase,n2b_isd,n2b_fsd,vec1,vec2)
+!$omp parallel do default(none) &
+!$omp   private(csd,xjmp,xoplabel,xme,xtme,state1,state2,vmult,psd) &
+!$omp   shared(csdstart,csdend,hmatnn,otherobs,hfactor) & 
+!$omp   shared(n2b_op,n2b_phase,n2b_isd,n2b_fsd,vec1,vec2) &
+!$omp   shared(vecin, vecout, xjmpstart, xjmpend, pstart) &
+!$omp   reduction(+:xj2,xt2)
   do csd = csdstart,csdend
      psd = pstart(csd)
 !--------- LOOP OVER 2-BODY JUMPS IN THIS SECTOR JUMPS.............
@@ -529,12 +534,14 @@ subroutine applyobsPNbundled( ibundle,ivec )
      otherobs => hmatpn
   end if
 
-!$omp parallel do reduction(+:xj2,xt2) &
-!$omp private(pjmp,njmp,psdi,psdf,nsdi,nsdf,statei,statef,vmult) &
-!$omp private(a,b,c,d,coplabel,doplabel,phasep,phasen,xme,xtme) &
-!$omp shared(pjmpstart,pjmpend,hmatpn,otherobs,hfactor) & 
-!$omp shared(n1b_cop,n1b_dop,n1b_phase,n1b_isd,n1b_fsd,cpnpair,dpnpair) & 
-!$omp shared(p1b_cop,p1b_dop,p1b_phase,p1b_isd,p1b_fsd,vec1,vec2)
+!$omp parallel do default(none) &
+!$omp   private(pjmp,njmp,psdi,psdf,nsdi,nsdf,statei,statef,vmult) &
+!$omp   private(a,b,c,d,coplabel,doplabel,phasep,phasen,xme,xtme) &
+!$omp   shared(pjmpstart,pjmpend,hmatpn,otherobs,hfactor) & 
+!$omp   shared(n1b_cop,n1b_dop,n1b_phase,n1b_isd,n1b_fsd,cpnpair,dpnpair) & 
+!$omp   shared(p1b_cop,p1b_dop,p1b_phase,p1b_isd,p1b_fsd,vec1,vec2) &
+!$omp   shared(vecin, vecout, njmpstart, njmpend) &
+!$omp   reduction(+:xj2,xt2)
 !--------- LOOP OVER PROTON JUMPS................................
   do pjmp = pjmpstart,pjmpend
      psdi = p1b_isd(pjmp)       ! initial proton slater determinant
@@ -639,12 +646,14 @@ subroutine applyobsPNbundledTR( ibundle,ivec )
      otherobs => hmatpn
   end if
 
-!$omp parallel do reduction(+:xj2,xt2) &
-!$omp private(pjmp,njmp,psdi,psdf,nsdi,nsdf,statei,statef,vmult) &
-!$omp private(a,b,c,d,coplabel,doplabel,phasep,phasen,xme,xtme) &
-!$omp shared(pjmpstart,pjmpend,hmatpn,otherobs,hfactor) & 
-!$omp shared(n1b_cop,n1b_dop,n1b_phase,n1b_isd,n1b_fsd,cpnpair,dpnpair) & 
-!$omp shared(p1b_cop,p1b_dop,p1b_phase,p1b_isd,p1b_fsd,vec1,vec2)
+!$omp parallel do default(none) &
+!$omp   private(pjmp,njmp,psdi,psdf,nsdi,nsdf,statei,statef,vmult) &
+!$omp   private(a,b,c,d,coplabel,doplabel,phasep,phasen,xme,xtme) &
+!$omp   shared(pjmpstart,pjmpend,hmatpn,otherobs,hfactor) & 
+!$omp   shared(n1b_cop,n1b_dop,n1b_phase,n1b_isd,n1b_fsd,cpnpair,dpnpair) & 
+!$omp   shared(p1b_cop,p1b_dop,p1b_phase,p1b_isd,p1b_fsd,vec1,vec2) &
+!$omp   shared(vecout, vecin, phasepnpair, njmpstart, njmpend) &
+!$omp   reduction(+:xj2,xt2)
 !--------- LOOP OVER PROTON JUMPS................................
   do pjmp = pjmpstart,pjmpend
      psdi = p1b_isd(pjmp)       ! initial proton slater determinant
@@ -743,7 +752,9 @@ subroutine applyobsSPEbundled(ibundle,ivec)
     othernspe =>  nspe_h
   end if
 
-!omp parallel do reduction(+:xj2,xt2) & 
+! Ken 22Dec2026:  Notice that this is missing $   from !$omp
+! I won't enable 
+!omp parallel do default(none) reduction(+:xj2,xt2) & 
 !omp private(ip,in,pspe,nspe,ibasis,pT2spe,nT2spe,v) & 
 !omp  shared(psdstart,psdend,nsdstart,nsdend,vec1) & 
 !omp  shared(pstart,nstart,pspe_h,nspe_h,otherpspe,othernspe)

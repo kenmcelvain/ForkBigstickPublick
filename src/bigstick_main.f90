@@ -223,7 +223,10 @@ program bigstick_main
   call main_getenv()  ! needs MPI_INIT
 
 !  if ( iproc == 0 ) write(6,*) 'Number of MPI processors =',nproc
-!$omp parallel shared(num_threads,iproc)  
+! Ken 22Dec2026: mythread should have been private
+!$omp parallel default(none) &
+!$omp  private(num_threads, mythread) &
+!$omp  shared(num_threads_global, iproc, dosortjumps, nproc)  
    num_threads = omp_get_num_threads()
    num_threads_global=num_threads
    mythread = omp_get_thread_num()

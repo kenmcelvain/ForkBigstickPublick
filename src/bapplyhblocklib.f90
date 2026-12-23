@@ -308,11 +308,16 @@ subroutine applyhPPbundled_block (hchar,startbundle,endbundle )
 
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
-!$omp parallel private(xjmp, Xoplabel, xme, num_threads, mythread,nsd, pinfo)    &
+! Ken 22Dec2026:  Found missing private variables locationf, locationi !
+!$omp parallel default(none) &
+!$omp          private(xjmp, Xoplabel, xme, num_threads, mythread,nsd, pinfo)    &
 !$omp          private(istart, iend, chunk, csd, csd_index, ivec,statef,statei)  &
 !$omp          private(statefoff, stateistart, stateistop, prod)  &
+!$omp          private(locationf, locationi) &
 !$omp          firstprivate(cstride, ncstates, xjmpstart,xjmpend)  &
-!$omp          shared(p2b_op, p2b_1sd, p2b_2sd, p2b_phase, hmatpp,block_1,block_2)
+!$omp          shared(p2b_op, p2b_1sd, p2b_2sd, p2b_phase, hmatpp,block_1,block_2) &
+!$omp          shared(dimblock, nstart, csdstart) &
+!$omp          shared(blockvec_1, blockvec_2)
   num_threads =  omp_get_num_threads()
   mythread = omp_get_thread_num()
   ! thread local vec2, reduce at end
@@ -454,10 +459,16 @@ subroutine applyhNNbundled_block (hchar,startbundle,endbundle )
 ! firstprivate gives each thread its own copy, but initializes it
 !    better than shared for read-only vars
 ! private gives each thread its own copy
-!$omp parallel private(xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
+! Ken 22Dec2026: found missing private vars:  locationf, locationi
+!$omp parallel default(none) &
+!$omp          private(xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
 !$omp          private(istart, iend, chunk, csd, csd_index, ivec,statef,statei)  &
+!$omp          private(locationf, locationi) &
 !$omp          firstprivate(cstride, ncstates, xjmpstart, xjmpend)  &
-!$omp          shared(n2b_op, n2b_1sd, n2b_2sd, n2b_phase, hmatnn,block_1,block_2)
+!$omp          shared(n2b_op, n2b_1sd, n2b_2sd, n2b_phase, hmatnn,block_1,block_2) &
+!$omp          shared(dimblock) &
+!$omp          shared(pstart, pstride, csdstart) &
+!$omp          shared(blockvec_1, blockvec_2)
          num_threads =  omp_get_num_threads()
          mythread = omp_get_thread_num()
          ! thread local vec2, reduce at end
@@ -579,14 +590,20 @@ subroutine applyhPNbundled_block (hchar,startbundle,endbundle )
 !
   if( hchar /= 'b' )then
 
-!$omp parallel do private( mythread,startp_thread,npjmps_thread)           &
+! Ken 22Dec2026: Found missed private vars:  locationi, locationf
+!$omp parallel do default(none) &
+!$omp             private( mythread,startp_thread,npjmps_thread)           &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,b,c,d)   &
 !$omp          private(coplabel,doplabel,xme,ivec,statei,statef)                   &
+!$omp          private(locationf, locationi) &
 !$omp          firstprivate(njmpstart, njmpend)       &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)              &
 !$omp          shared(ibundle,opbundle)    &
 !$omp          shared(n1b_isd,n1b_fsd,n1b_phase,n1b_cop,n1b_dop)              &
-!$omp          shared(cpnpair,dpnpair,block_1,block_2)
+!$omp          shared(cpnpair,dpnpair,block_1,block_2) &
+!$omp          shared(blockvec_1, blockvec_2) &
+!$omp          shared(hmatpn) &
+!$omp          shared(dimblock)
      do mythread = 0,numpthreads -1
 
 
@@ -631,14 +648,22 @@ subroutine applyhPNbundled_block (hchar,startbundle,endbundle )
 else
 !---- Backward direction using hermiticity ------------------- 
 
-!$omp parallel do private(mythread,startn_thread,nnjmps_thread)           &
+! Ken 22Dec2026: Found missing private vars: npjmps_thread, startp_thread, locationi, locationf
+!$omp parallel do default(none) &
+!$omp          private(mythread,startn_thread,nnjmps_thread)           &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,b,c,d)   &
 !$omp          private(coplabel,doplabel,xme,ivec,statei,statef)                   &
+!$omp          private(npjmps_thread, startp_thread, locationi, locationf) &
 !$omp          firstprivate(pjmpstart, pjmpend)                     &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)    &
 !$omp          shared(ibundle,opbundle)    &
 !$omp          shared(n1b_isd,n1b_fsd,n1b_phase,n1b_cop,n1b_dop)    &
-!$omp          shared(cpnpair,dpnpair,block_1,block_2)
+!$omp          shared(cpnpair,dpnpair,block_1,block_2) &
+!$omp          shared(njmpstart, njmpend)  &
+!$omp          shared(dimblock) &
+!$omp          shared(hmatpn) &
+!$omp          shared(blockvec_1, blockvec_2)
+
   do mythread = 0, numnthreads-1
      ! thread local vec2, reduce at end
 
@@ -807,10 +832,15 @@ subroutine applyhPPPbundled_block (hchar,startbundle,endbundle )
 
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
-!$omp parallel private(xjmp, Xoplabel, xme, num_threads, mythread)      &
+! Ken 22Dec2026:  Found missed private vars:  psdi, psdf, locationi, locationf
+!$omp parallel default(none) &
+!$omp          private(xjmp, Xoplabel, xme, num_threads, mythread)      &
 !$omp          private(istart, iend, chunk, csd, csd_index, ivec,statef,statei,nsd)  &
+!$omp          private(psdi, psdf, locationi, locationf) &
 !$omp          shared( cstride,  ncstates,xjmpstart,xjmpend)  &
-!$omp          shared(p3b_op, p3b_1sd, p3b_2sd, p3b_phase, hmatppp,block_1,block_2)
+!$omp          shared(p3b_op, p3b_1sd, p3b_2sd, p3b_phase, hmatppp,block_1,block_2) &
+!$omp          shared(dimblock, nstart, csdstart) &
+!$omp          shared(blockvec_1, blockvec_2)
   num_threads =  omp_get_num_threads()
   mythread = omp_get_thread_num()
   ! thread local vec2, reduce at end
@@ -961,11 +991,16 @@ subroutine applyhNNNbundled_block (hchar,startbundle,endbundle )
 
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
-!$omp parallel private(xjmp, Xoplabel, xme, num_threads, mythread)      &
+! Ken 22Dec2026: Found missing private vars: locationf, locationi
+!$omp parallel default(none) &
+!$omp          private(xjmp, Xoplabel, xme, num_threads, mythread)      &
 !$omp          private(istart, iend, chunk, csd, csd_index, ivec,statef,statei)  &
 !$omp          private(statef_start,statef_end,psd) & 
+!$omp          private(locationf, locationi) &
 !$omp          shared(cstride, ncstates,xjmpstart,xjmpend,pstride)  &
-!$omp          shared(n3b_op, n3b_1sd, n3b_2sd, n3b_phase, hmatnnn,block_1,block_2)
+!$omp          shared(n3b_op, n3b_1sd, n3b_2sd, n3b_phase, hmatnnn,block_1,block_2) &
+!$omp          shared(dimblock, pstart, csdstart) &
+!$omp          shared(blockvec_1, blockvec_2)
          num_threads =  omp_get_num_threads()
          mythread = omp_get_thread_num()
          ! thread local vec2, reduce at end
@@ -1118,14 +1153,19 @@ subroutine applyhPNNbundled_block (hchar,startbundle,endbundle )
   njmpstart = opbundle(ibundle)%nxstart
   njmpend   = opbundle(ibundle)%nxend
 
-!$omp parallel do private( mythread,startp_thread,npjmps_thread)           &
+! Ken 22Dec2026: Found missing private vars: locationf, locationi
+!$omp parallel do default(none) &
+!$omp          private( mythread,startp_thread,npjmps_thread)           &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,bb,c,dd) &
 !$omp          private(coplabel,doplabel,xme,ivec,statei,statef)                   &
+!$omp          private(locationf, locationi) &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)              &
 !$omp          shared(ibundle,opbundle)    &
 !$omp          shared(block_1,block_2)   &
 !$omp          shared(n2b_isd,n2b_fsd,n2b_phase,n2b_cop,n2b_dop)              &
-!$omp          shared(cpnntriplet,dpnntriplet)
+!$omp          shared(cpnntriplet,dpnntriplet) &
+!$omp          shared(dimblock, hmatpnn, njmpstart, njmpend) &
+!$omp          shared(blockvec_1, blockvec_2)
    do mythread = 0,numpthreads -1
      ! thread local vec2, reduce at end
  
@@ -1197,14 +1237,18 @@ else
 
 !---- Backward direction using hermiticity ------------------- 
 
-!$omp parallel do private( mythread,startn_thread,nnjmps_thread)           &
+! Ken 22Dec2026:  Found missing private vars: locationf, locationi
+!$omp parallel do default(none) &
+!$omp          private( mythread,startn_thread,nnjmps_thread)           &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,bb,c,dd) &
 !$omp          private(coplabel,doplabel,xme,ivec,statei,statef)                   &
+!$omp          private(locationf, locationi) &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)    &
 !$omp          shared(ibundle,opbundle)    &
 !$omp          shared(n2b_isd,n2b_fsd,n2b_phase,n2b_cop,n2b_dop)    &
 !$omp          shared(cpnntriplet,dpnntriplet)         &
-!$omp          shared(block_1,block_2)
+!$omp          shared(hmatpnn, dimblock, pjmpstart, pjmpend) &
+!$omp          shared(block_1,block_2, blockvec_1, blockvec_2)
     do mythread = 0, numnthreads-1
      ! thread local vec2, reduce at end
 
@@ -1367,14 +1411,19 @@ call bundle_clock(ibundle,'sta')
   njmpstart = opbundle(ibundle)%nxstart
   njmpend   = opbundle(ibundle)%nxend
 
-!$omp parallel do private( mythread,startp_thread,npjmps_thread)           &
+! Ken 22Dec2026:   Found missing private variables: locationf, locationi
+!$omp parallel do default(none) &
+!$omp          private( mythread,startp_thread,npjmps_thread)           &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,bb,c,dd) &
 !$omp          private(coplabel,doplabel,xme,ivec,statei,statef)                   &
+!$omp          private(locationf, locationi) &
 !$omp          shared(p2b_isd,p2b_fsd,p2b_phase,p2b_cop,p2b_dop)              &
 !$omp          shared(ibundle,opbundle)                                       &
 !$omp          shared(n1b_isd,n1b_fsd,n1b_phase,n1b_cop,n1b_dop)              &
 !$omp          shared(cppntriplet,dppntriplet)                   &
-!$omp          shared(block_1,block_2)
+!$omp          shared(dimblock, hmatppn, njmpstart, njmpend) &
+!$omp          shared(block_1,block_2) &
+!$omp          shared(blockvec_1, blockvec_2)
 !     mythread = omp_get_thread_num()
 
 
@@ -1445,14 +1494,19 @@ else
 
 !---- Backward direction using hermiticity ------------------- 
 
-!$omp parallel do private( mythread,startn_thread,nnjmps_thread)           &
+! Ken 22Dec2026:  Found missing private vars: locationf, locationi
+!$omp parallel do default(none) &
+!$omp          private( mythread,startn_thread,nnjmps_thread)           &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,bb,c,dd) &
 !$omp          private(coplabel,doplabel,xme,ivec,statei,statef)                   &
+!$omp          private(locationf, locationi) &
 !$omp          shared(p2b_isd,p2b_fsd,p2b_phase,p2b_cop,p2b_dop)              &
 !$omp          shared(ibundle,opbundle)                                       &
 !$omp          shared(n1b_isd,n1b_fsd,n1b_phase,n1b_cop,n1b_dop)              &
 !$omp          shared(cppntriplet,dppntriplet)                   &
-!$omp          shared(block_1,block_2)
+!$omp          shared(dimblock, hmatppn, pjmpstart, pjmpend) &
+!$omp          shared(block_1,block_2) &
+!$omp          shared(blockvec_1, blockvec_2)
     do mythread = 0, numnthreads-1
      ! thread local vec2, reduce at end
 

@@ -506,11 +506,13 @@ subroutine master1bodyjumps(it,fill)
   allocate(descent%sector(nsectors(it)), stat=aerr)
   if(aerr /= 0) call memerror("master1bodyjumps 2")
   call clocker('des','sta')
-!$OMP PARALLEL DO SCHEDULE(STATIC)
+!$omp parallel do default(none) &
+!$omp  shared(nsectors, it, nbody, descent) &
+!$omp  schedule(static)
   do is = 1,nsectors(it)
      call sectordescent(it,is,nbody,descent%sector(is))
   enddo ! is
-!$OMP END PARALLEL DO
+!$omp end parallel do
 
   call clocker('des','end')
   
@@ -658,9 +660,12 @@ subroutine master1bodyjumps(it,fill)
 
   if(fill .and. restrictjumps .and. compactjumpstorage) call surveysectorjumps(it,1)
 ! OPENMP added in 7.10.1
-!$omp parallel do private(isjmp,shiftjump,startjump,endjump,is,fs,ngeneologies,njumps,curgen,igen) & 
+!$omp parallel do default(none) &
+!$omp  private(isjmp,shiftjump,startjump,endjump,is,fs,ngeneologies,njumps,curgen,igen) & 
 !$omp  shared(x2bjump,it,descent,nbody,fill,restrictjumps,compactjumpstorage)  &
-!$omp schedule(static)
+!$omp  shared(jumpcount, optype, maxjump, MPIjumps, iproc, nproc) &
+!$omp  shared(x1bjump) &
+!$omp  schedule(static)
   do isjmp = 1,x1bjump(it)%nsectjumps
      if(.not.fill .and. nproc > 1  & 
            .and. mod(isjmp,nproc) /= iproc .and. MPIjumps)cycle  ! for counting up jumps
@@ -858,7 +863,9 @@ integer :: ithread
   if(aerr /= 0) call memerror("master2bodyjumps 3")
   call clocker('des','sta')
 
-!$OMP PARALLEL DO SCHEDULE(STATIC)
+!$omp parallel do default(none) &
+!$omp shared(nsectors, it, nbody, descent) &
+!$omp schedule(static)
   do is = 1,nsectors(it)
      call sectordescent(it,is,nbody,descent%sector(is))
   enddo ! is
@@ -1081,9 +1088,11 @@ integer :: ithread
 !....... NOW LOOP OVER ASSIGNED SECTOR JUMPS...........
 !..... OPENMP LOOP HERE.....
 !OPENMP added 7.10.1
-!$omp parallel do private(isjmp,shiftjump,startjump,endjump,is,fs,ngeneologies,njumps,curgen,igen) & 
+!$omp parallel do default(none) &
+!$omp  private(isjmp,shiftjump,startjump,endjump,is,fs,ngeneologies,njumps,curgen,igen) & 
 !$omp  shared(x2bjump,it,descent,mysectjumplist,nbody,fill,restrictjumps,compactjumpstorage,hspsqn,jumpcount) &
-!$omp schedule(static)
+!$omp  shared(optype, nmysectjumps) &
+!$omp  schedule(static)
 		
   do jj = 1,nmysectjumps
   	 isjmp = mysectjumplist(jj)

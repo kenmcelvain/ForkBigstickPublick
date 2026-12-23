@@ -569,7 +569,9 @@ end subroutine haiku_master
       if(aerr /= 0) call memerror("haiku_qns 1")
       allocate(haiku(ith)%of_nh(nh)%of_w(iwh)%jz(nhaiku), stat=aerr)
       if(aerr /= 0) call memerror("haiku_qns 2")
-!$omp parallel do private(ih,hsd,occ)
+!$omp parallel do default(none) &
+!$omp   private(ih,hsd,occ) &
+!$omp   shared(nhaiku, haiku, ith, iwh, nh)
       do ih = 1,nhaiku
          hsd => haiku(ith)%of_nh(nh)%of_w(iwh)%hsd(:,ih)
          call convert_haiku(ith,nh,hsd,occ)

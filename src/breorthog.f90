@@ -663,7 +663,10 @@ real(kind=8) function dot_product8(x, y)
 
    sum = 0.0
    ! Need to implement openmp loop
-!$omp parallel do private(i), reduction(+ : sum)
+!$omp parallel do default(none) &
+!$omp   private(i) &
+!$omp   shared(x,y) &
+!$omp   reduction(+ : sum)
    do i = 1, SIZE(x)
       sum = sum + real(x(i), kind=8) * real(y(i), kind=8)
    end do
@@ -699,10 +702,10 @@ subroutine br_remove_prev_overlap(a)
 #endif
 !   br_reg = br_reg - a * br_histbuf(ostart:ostop, br_histpos)
 ! tried using pointer into br_histbuf,   Intel 12.0 fails.   
-!$omp parallel do &
+!$omp parallel do default(none) &
 !$omp    private(istate) &
 !$omp    firstprivate(a, ostart, ostop) &
-!$omp    shared(br_reg) 
+!$omp    shared(br_reg, br_histpos, br_histbuf) 
    do istate = ostart, ostop
       br_reg(istate) = br_reg(istate) - real(a * br_histbuf(istate,br_histpos), kind=lanc_prec)
    end do
@@ -736,10 +739,10 @@ subroutine br_remove_prev_overlap_in_place(ivec,jvec,a)
 #endif
 !   br_reg = br_reg - a * br_histbuf(ostart:ostop, br_histpos)
 ! tried using pointer into br_histbuf,   Intel 12.0 fails.   
-!$omp parallel do &
+!$omp parallel do default(none) &
 !$omp    private(istate) &
 !$omp    firstprivate(a, ostart, ostop) &
-!$omp    shared(br_reg) 
+!$omp    shared(br_reg, jvec, ivec, br_histbuf) 
    do istate = ostart, ostop
       br_histbuf(istate,ivec) = br_histbuf(istate,ivec) - real(a * br_histbuf(istate,jvec), kind=lanc_prec)
    end do
@@ -775,7 +778,8 @@ subroutine br_normalize(a)
    m = 1.0d0 / a
    ! KSM TODO: write loop for OMP
    ! br_reg = br_reg * m
-!$omp parallel do  private(i) firstprivate(m) shared(br_reg,ostart,ostop)
+!$omp parallel do  default(none) &
+!$omp   private(i) firstprivate(m) shared(br_reg,ostart,ostop)
    do i = ostart, ostop
       br_reg(i) = real(REAL(br_reg(i), kind=8) * m, kind=lanc_prec)
    end do
@@ -810,7 +814,10 @@ subroutine br_normalize_in_place(ivec,a)
    m = 1.0d0 / a
    ! KSM TODO: write loop for OMP
    ! br_reg = br_reg * m
-!$omp parallel do  private(i) firstprivate(m) shared(br_reg,ostart,ostop)
+!$omp parallel do default(none) &
+!$omp private(i)  &
+!$omp firstprivate(m) &
+!$omp shared(br_reg,br_histbuf,ostart,ostop,ivec)
    do i = ostart, ostop
       br_histbuf(i,ivec) = real(REAL(br_histbuf(i,ivec), kind=8) * m, kind=lanc_prec)
    end do
@@ -847,10 +854,10 @@ subroutine br_orthogonalize(off)
 !   print*,' orthog before ',br_orthogdot(1:maxhi)
    
    if(maxhi > 2*ompNumThreads) then
-!$omp parallel do &
+!$omp parallel do default(none) &
 !$omp    private(istate, hi, m8, sum) &
 !$omp    firstprivate(ostart, ostop, maxhi) &
-!$omp    shared(br_orthogdot, br_histbuf)
+!$omp    shared(br_orthogdot, br_histbuf, br_reg)
       do hi = 1, maxhi
          sum = 0.0
          do istate = ostart, ostop
@@ -878,7 +885,9 @@ subroutine br_orthogonalize(off)
 !  ORIG: for hi:   br_reg2 = br_reg2 + m * br_histbuf(ostart:ostop, hi)
 
 !if(off==0)print*,br_orthogdotf(1:maxhi)
-!$omp parallel do private(hi, sum)
+!$omp parallel do default(none) &
+!$omp   private(hi, sum) &
+!$omp   shared(br_reg, maxhi, br_orthogdotf, br_histbuf, ostart, ostop)
    do istate = ostart, ostop ! pos on outside for locality
       sum = 0.d0
       do hi = 1, maxhi
@@ -923,10 +932,10 @@ subroutine br_orthogonalize_restricted(ivecstart, off)
 !   print*,' orthog before ',br_orthogdot(1:maxhi)
    
    if(maxhi > 2*ompNumThreads) then
-!$omp parallel do &
+!$omp parallel do default(none) &
 !$omp    private(istate, hi, m8, sum) &
 !$omp    firstprivate(ostart, ostop, maxhi) &
-!$omp    shared(br_orthogdot, br_histbuf)
+!$omp    shared(br_orthogdot, br_histbuf, br_reg)
       do hi = 1, maxhi
          sum = 0.0
          do istate = ostart, ostop
@@ -954,7 +963,9 @@ subroutine br_orthogonalize_restricted(ivecstart, off)
 !  ORIG: for hi:   br_reg2 = br_reg2 + m * br_histbuf(ostart:ostop, hi)
 
 !if(off==0)print*,br_orthogdotf(1:maxhi)
-!$omp parallel do private(hi, sum)
+!$omp parallel do default(none) &
+!$omp  private(hi, sum) &
+!$omp  shared(maxhi, ostart, ostop, ivecstart, br_reg, br_histbuf, br_orthogdotf)
    do istate = ostart, ostop ! pos on outside for locality
       sum = 0.d0
       do hi = ivecstart, maxhi
@@ -999,10 +1010,10 @@ subroutine br_check_orthogonal(loss)
 !   print*,' orthog before ',br_orthogdot(1:maxhi)
    
    if(maxhi > 2*ompNumThreads) then
-!$omp parallel do &
+!$omp parallel do default(none) &
 !$omp    private(istate, hi, m8, sum) &
 !$omp    firstprivate(ostart, ostop, maxhi) &
-!$omp    shared(br_orthogdot, br_histbuf)
+!$omp    shared(br_orthogdot, br_histbuf, br_reg)
       do hi = 1, maxhi
          sum = 0.0
          do istate = ostart, ostop
@@ -1072,10 +1083,10 @@ subroutine br_orthogonalize_in_place(ivec,vecstart,vecstop)
 !   print*,' orthog before ',br_orthogdot(1:maxhi)
    
    if(vecstop-vecstart+1 > 2*ompNumThreads) then
-!$omp parallel do &
+!$omp parallel do  default(none) &
 !$omp    private(istate, hi, m8, sum) &
 !$omp    firstprivate(ostart, ostop, maxhi) &
-!$omp    shared(br_orthogdot, br_histbuf)
+!$omp    shared(br_orthogdot, br_histbuf, ivec)
       do hi = vecstart,vecstop
          sum = 0.0
          do istate = ostart, ostop
@@ -1103,7 +1114,9 @@ subroutine br_orthogonalize_in_place(ivec,vecstart,vecstop)
    ! Now sum overlaps before subtracting - better numerics to add a bunch of small overlaps before
    ! subtracting from large number
 !  ORIG: for hi:   br_reg2 = br_reg2 + m * br_histbuf(ostart:ostop, hi)
-!$omp parallel do private( hi, sum)
+!$omp parallel do default(none) &
+!$omp    private( hi, sum) &
+!$omp    shared(ivec, br_histbuf, br_orthogdotf, vecstart, vecstop, ostart, ostop)
    do istate = ostart, ostop ! pos on outside for locality
       sum = 0.d0
       do hi = vecstart,vecstop
@@ -1227,7 +1240,9 @@ subroutine br_transform_basis(eiglvec, nkeep, eign)
    ! process bit by bit to reduce intermediate storage
    tmpvec = 0.0
    do i = ostart, ostop
-!$OMP parallel do private(dtmp,j), shared(tmpvec)	   
+!$omp parallel do default(none) &
+!$omp  private(dtmp,j) &
+!$omp  shared(tmpvec,nkeep,eign,br_histbuf, eiglvec,i)	   
       do pos = 1, nkeep  ! for each output vector we want
          dtmp = 0.d0
          do j = 1, eign
@@ -1235,6 +1250,7 @@ subroutine br_transform_basis(eiglvec, nkeep, eign)
          end do
          tmpvec(pos) = real(dtmp, kind=lanc_prec) ! dtmp is higher precision so sum is accurate
       end do
+!$omp end parallel do
       ! now replace the column in the history buffer
       do pos = 1, nkeep
          br_histbuf(i, pos) = tmpvec(pos)
@@ -1273,7 +1289,9 @@ subroutine br_transform_basis_restricted(dim_all,eiglvec,ivecstart,ivecstop)
    ! process bit by bit to reduce intermediate storage
    tmpvec = 0.0
    do i = ostart, ostop
-!$OMP parallel do private(dtmp,j), shared(tmpvec)	   
+!$omp parallel do default(none) &
+!$omp   private(dtmp,j) &
+!$omp   shared(tmpvec, eiglvec, i, br_histbuf, ivecstart, ivecstop)	   
       do pos = ivecstart,ivecstop  ! for each output vector we want
          dtmp = 0.d0
          do j = ivecstart,ivecstop

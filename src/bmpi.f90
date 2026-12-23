@@ -127,7 +127,8 @@ module bmpi_mod
    ! SCATTERV/GATHERV
    !
    interface BMPI_SCATTERV
-      MODULE PROCEDURE BMPI_SCATTERV_INTEGER4_VEC, BMPI_GATHERV_INTEGER8_VEC, &
+      ! Ken 22Dec2026: fixed old typo
+      MODULE PROCEDURE BMPI_SCATTERV_INTEGER4_VEC, BMPI_SCATTERV_INTEGER8_VEC, &
          BMPI_SCATTERV_REAL4_VEC, BMPI_GATHERV_REAL8_VEC
    end interface BMPI_SCATTERV
    interface BMPI_GATHERV
@@ -1020,6 +1021,7 @@ subroutine BMPI_REDUCE_INTEGER4_VECIP(sendbuf,  count, op, root, comm, ierr)
    integer :: rank
    integer :: rierr
    integer :: csize
+   integer(kind=4) :: ignored(1)
 
    if(count > size(sendbuf, 1, 8)) call BMPI_ERR("BMPI_REDUCE count>size")
    call MPI_COMM_SIZE(comm, csize, ierr)
@@ -1038,9 +1040,10 @@ subroutine BMPI_REDUCE_INTEGER4_VECIP(sendbuf,  count, op, root, comm, ierr)
       ! this is truely awful - can only use MPI_IN_PLACE in root
       if(rank == root) then
          call MPI_REDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_INTEGER4, op, root, comm, ierr)
-      else
-         call MPI_REDUCE(sendbuf(ss:se), sendbuf(ss:se), scnt, MPI_INTEGER4, op, root, comm, ierr)
+      else ! Ken 22Dec2026: second arg should not be copy - trapped in mvapich
+         call MPI_REDUCE(sendbuf(ss:se), ignored, scnt, MPI_INTEGER4, op, root, comm, ierr)
       endif
+	  if (ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: Should we trap or return the error?
       ss = se + 1
    end do
 end subroutine BMPI_REDUCE_INTEGER4_VECIP
@@ -1055,6 +1058,7 @@ subroutine BMPI_REDUCE_INTEGER4_SCALARIP(sendbuf, count, op, root, comm, ierr)
    integer :: rank
    integer :: rierr
    integer :: csize
+   integer(kind=4) :: ignored(1)
 
    if(count /= 1) call BMPI_ERR("REDUCE of scalar with count/=1")
    call MPI_COMM_SIZE(comm, csize, ierr)
@@ -1065,7 +1069,7 @@ subroutine BMPI_REDUCE_INTEGER4_SCALARIP(sendbuf, count, op, root, comm, ierr)
    if(rank == root) then
       call MPI_REDUCE(MPI_IN_PLACE, sendbuf, count, MPI_INTEGER4, op, root, comm, ierr)
    else
-      call MPI_REDUCE(sendbuf, sendbuf, count, MPI_INTEGER4, op, root, comm, ierr)
+      call MPI_REDUCE(sendbuf, ignored, count, MPI_INTEGER4, op, root, comm, ierr)
    end if
 end subroutine BMPI_REDUCE_INTEGER4_SCALARIP
 
@@ -1140,6 +1144,7 @@ subroutine BMPI_REDUCE_INTEGER8_VECIP(sendbuf,  count, op, root, comm, ierr)
    integer :: rank
    integer :: rierr
    integer :: csize
+   integer(kind=8) :: ignored(1)
 
    if(count > size(sendbuf, 1, 8)) call BMPI_ERR("BMPI_REDUCE count>size")
    call MPI_COMM_SIZE(comm, csize, ierr)
@@ -1157,9 +1162,10 @@ subroutine BMPI_REDUCE_INTEGER8_VECIP(sendbuf,  count, op, root, comm, ierr)
       scnt = int(se - ss,4) + 1
       if(rank == root) then
          call MPI_REDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_INTEGER8, op, root, comm, ierr)
-      else
-         call MPI_REDUCE(sendbuf(ss:se), sendbuf(ss:se), scnt, MPI_INTEGER8, op, root, comm, ierr)
+      else ! Ken 22Dec2026: Again, for MPI_IN_PLACE, non-root should not pass buffer twice
+         call MPI_REDUCE(sendbuf(ss:se), ignored, scnt, MPI_INTEGER8, op, root, comm, ierr)
       end if
+	  if (ierr /= MPI_SUCCESS) return
       ss = se + 1
    end do
 end subroutine BMPI_REDUCE_INTEGER8_VECIP
@@ -1174,6 +1180,7 @@ subroutine BMPI_REDUCE_INTEGER8_SCALARIP(sendbuf, count, op, root, comm, ierr)
    integer :: rank
    integer :: rierr
    integer :: csize
+   integer(kind=8) :: ignored(1)
 
    if(count /= 1) call BMPI_ERR("REDUCE of scalar with count/=1")
    call MPI_COMM_SIZE(comm, csize, ierr)
@@ -1184,7 +1191,7 @@ subroutine BMPI_REDUCE_INTEGER8_SCALARIP(sendbuf, count, op, root, comm, ierr)
    if(rank == root) then
       call MPI_REDUCE(MPI_IN_PLACE, sendbuf, count, MPI_INTEGER8, op, root, comm, ierr)
    else
-      call MPI_REDUCE(sendbuf, sendbuf, count, MPI_INTEGER8, op, root, comm, ierr)
+      call MPI_REDUCE(sendbuf, ignored, count, MPI_INTEGER8, op, root, comm, ierr)
    end if
 end subroutine BMPI_REDUCE_INTEGER8_SCALARIP
 
@@ -1222,6 +1229,7 @@ subroutine BMPI_REDUCE_REAL4_VEC(sendbuf, recvbuf, count, op, root, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_REDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_REAL4, op, root, comm, ierr)
+	  if(ierr /= MPI_SUCCESS) return ! pass error up to caller
       ss = se + 1
       rs = re + 1
    end do
@@ -1259,6 +1267,7 @@ subroutine BMPI_REDUCE_REAL4_VECIP(sendbuf,  count, op, root, comm, ierr)
    integer :: rank
    integer :: rierr
    integer :: csize
+   real(kind=4) :: ignored(1)
 
    if(count > size(sendbuf, 1, 8)) call BMPI_ERR("BMPI_REDUCE count>size")
    call MPI_COMM_SIZE(comm, csize, ierr)
@@ -1277,7 +1286,7 @@ subroutine BMPI_REDUCE_REAL4_VECIP(sendbuf,  count, op, root, comm, ierr)
       if(rank == root) then
          call MPI_REDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_REAL4, op, root, comm, ierr)
       else
-         call MPI_REDUCE(sendbuf(ss:se), sendbuf(ss:se), scnt, MPI_REAL4, op, root, comm, ierr)
+         call MPI_REDUCE(sendbuf(ss:se), ignored, scnt, MPI_REAL4, op, root, comm, ierr)
       end if
       ss = se + 1
    end do
@@ -1302,8 +1311,8 @@ subroutine BMPI_REDUCE_REAL4_SCALARIP(sendbuf, count, op, root, comm, ierr)
    call MPI_COMM_RANK(comm, rank, rierr)
    if(rank == root) then
       call MPI_REDUCE(MPI_IN_PLACE, sendbuf, count, MPI_REAL4, op, root, comm, ierr)
-   else
-      call MPI_REDUCE(sendbuf, sendbuf, count, MPI_REAL4, op, root, comm, ierr)
+   else ! Ken 22Dec2026: don't pass sendbuf twice in non-root, causes trap in recent mvapich
+      call MPI_REDUCE(sendbuf, ignored, count, MPI_REAL4, op, root, comm, ierr)
    end if
 end subroutine BMPI_REDUCE_REAL4_SCALARIP
 
@@ -1341,6 +1350,7 @@ subroutine BMPI_REDUCE_REAL8_VEC(sendbuf, recvbuf, count, op, root, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_REDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_REAL8, op, root, comm, ierr)
+	  if(ierr /= MPI_SUCCESS) return ! Ken 22Dec2026: pass error to caller
       ss = se + 1
       rs = re + 1
    end do
@@ -1378,6 +1388,7 @@ subroutine BMPI_REDUCE_REAL8_VECIP(sendbuf,  count, op, root, comm, ierr)
    integer :: rank
    integer :: rierr
    integer :: csize
+   real(kind=8) :: ignored(1)
 
    if(count > size(sendbuf, 1, 8)) call BMPI_ERR("BMPI_REDUCE count>size")
    call MPI_COMM_SIZE(comm, csize, ierr)
@@ -1396,10 +1407,10 @@ subroutine BMPI_REDUCE_REAL8_VECIP(sendbuf,  count, op, root, comm, ierr)
       scnt = int(se - ss,4) + 1
       if(rank == root) then
          call MPI_REDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_REAL8, op, root, comm, ierr)
-      else
-         call MPI_REDUCE(sendbuf(ss:se), sendbuf(ss:se), scnt, MPI_REAL8, op, root, comm, ierr)
+      else ! Ken 22Dec2026: don't pass sendbuf twice in non root rank
+         call MPI_REDUCE(sendbuf(ss:se), ignored, scnt, MPI_REAL8, op, root, comm, ierr)
       end if
- !     call MPI_REDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_REAL8, op, root, comm, ierr)
+	  if(ierr /= MPI_SUCCESS) return ! pass error up
       ss = se + 1
    end do
 end subroutine BMPI_REDUCE_REAL8_VECIP
@@ -1414,6 +1425,7 @@ subroutine BMPI_REDUCE_REAL8_SCALARIP(sendbuf, count, op, root, comm, ierr)
    integer :: rank
    integer :: rierr
    integer :: csize
+   real(kind=8) :: ignored(1)
 
    if(count /= 1) call BMPI_ERR("REDUCE of scalar with count/=1")
    call MPI_COMM_SIZE(comm, csize, ierr)
@@ -1423,8 +1435,8 @@ subroutine BMPI_REDUCE_REAL8_SCALARIP(sendbuf, count, op, root, comm, ierr)
    call MPI_COMM_RANK(comm, rank, rierr)
    if(rank == root) then
       call MPI_REDUCE(MPI_IN_PLACE, sendbuf, count, MPI_REAL8, op, root, comm, ierr)
-   else
-      call MPI_REDUCE(sendbuf, sendbuf, count, MPI_REAL8, op, root, comm, ierr)
+   else ! Ken 22Dec2026: Don't pass sendbuf twice
+      call MPI_REDUCE(sendbuf, ignored, count, MPI_REAL8, op, root, comm, ierr)
    end if
 end subroutine BMPI_REDUCE_REAL8_SCALARIP
 
@@ -1466,6 +1478,7 @@ subroutine BMPI_ALLREDUCE_INTEGER4_VEC(sendbuf, recvbuf, count, op, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_INTEGER4, op, comm, ierr)
+      if(ierr /= MPI_SUCCESS) return
       ss = se + 1
       rs = re + 1
    end do
@@ -1516,6 +1529,7 @@ subroutine BMPI_ALLREDUCE_INTEGER4_VECIP(sendbuf,  count, op, comm, ierr)
       if(over > 0) se = se - over
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_INTEGER4, op, comm, ierr)
+      if(ierr /= MPI_SUCCESS) return
       ss = se + 1
    end do
 end subroutine BMPI_ALLREDUCE_INTEGER4_VECIP
@@ -1571,6 +1585,7 @@ subroutine BMPI_ALLREDUCE_INTEGER8_VEC(sendbuf, recvbuf, count, op, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_INTEGER8, op, comm, ierr)
+      if(ierr /= MPI_SUCCESS) return
       ss = se + 1
       rs = re + 1
    end do
@@ -1621,6 +1636,7 @@ subroutine BMPI_ALLREDUCE_INTEGER8_VECIP(sendbuf,  count, op, comm, ierr)
       if(over > 0) se = se - over
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_INTEGER8, op, comm, ierr)
+      if(ierr /= MPI_SUCCESS) return
       ss = se + 1
    end do
 end subroutine BMPI_ALLREDUCE_INTEGER8_VECIP
@@ -1676,6 +1692,7 @@ subroutine BMPI_ALLREDUCE_REAL4_VEC(sendbuf, recvbuf, count, op, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_REAL4, op, comm, ierr)
+      if(ierr /= MPI_SUCCESS) return
       ss = se + 1
       rs = re + 1
    end do
@@ -1726,6 +1743,7 @@ subroutine BMPI_ALLREDUCE_REAL4_VECIP(sendbuf,  count, op, comm, ierr)
       if(over > 0) se = se - over
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_REAL4, op, comm, ierr)
+      if(ierr /= MPI_SUCCESS) return
       ss = se + 1
    end do
 end subroutine BMPI_ALLREDUCE_REAL4_VECIP
@@ -1781,6 +1799,7 @@ subroutine BMPI_ALLREDUCE_REAL8_VEC(sendbuf, recvbuf, count, op, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_REAL8, op, comm, ierr)
+      if(ierr /= MPI_SUCCESS) return
       ss = se + 1
       rs = re + 1
    end do
@@ -1832,6 +1851,7 @@ subroutine BMPI_ALLREDUCE_REAL8_VECIP(sendbuf,  count, op, comm, ierr)
       if(over > 0) se = se - over
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_REAL8, op, comm, ierr)
+      if(ierr /= MPI_SUCCESS) return
       ss = se + 1
    end do
 end subroutine BMPI_ALLREDUCE_REAL8_VECIP

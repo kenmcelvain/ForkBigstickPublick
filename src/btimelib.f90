@@ -2220,7 +2220,8 @@ subroutine all_clocks_out
   
   integer :: num_threads
   
-  !$omp parallel shared(num_threads,iproc)  
+  !$omp parallel default(none) &
+  !$omp   shared(num_threads)  
      num_threads = omp_get_num_threads()
   !$omp end parallel
   

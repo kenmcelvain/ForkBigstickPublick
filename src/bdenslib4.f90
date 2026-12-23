@@ -208,12 +208,14 @@ do ibundle = startbundle,endbundle
   
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
-!$omp parallel private(vs,xjmp, Xoplabel, xme, num_threads, mythread,nsd, pinfo)    &
+!$omp parallel default(none) &
+!$omp          private(vs,xjmp, Xoplabel, xme, num_threads, mythread,nsd, pinfo)    &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
 !$omp          private(statefoff, stateistart, stateistop, prod)  &
 !$omp          firstprivate(cstride, ncstates, xjmpstart,xjmpend)  &
 !$omp          shared(vecin, vecout)  &
 !$omp          shared(vec2threadchunkm1) &
+!$omp          shared(nstart, csdstart) &
 !$omp          shared(p2b_op, p2b_1sd, p2b_2sd, p2b_phase), reduction(+:dmatpp)
 
      num_threads =  omp_get_num_threads()
@@ -252,12 +254,14 @@ do ibundle = startbundle,endbundle
   
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
-!$omp parallel private(vs,xjmp, Xoplabel, xme, num_threads, mythread,nsd, pinfo)    &
+!$omp parallel default(none) &
+!$omp          private(vs,xjmp, Xoplabel, xme, num_threads, mythread,nsd, pinfo)    &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
 !$omp          private(statefoff, stateistart, stateistop, prod)  &
 !$omp          firstprivate(cstride, ncstates, xjmpstart,xjmpend)  &
 !$omp          shared(vecin, vecout)  &
 !$omp          shared(vec2threadchunkm1) &
+!$omp          shared(nstart, csdstart) &
 !$omp          shared(p2b_op, p2b_1sd, p2b_2sd, p2b_phase), reduction(+:dmatpphc)
 
   num_threads =  omp_get_num_threads()
@@ -407,11 +411,13 @@ case ('f')
 ! firstprivate gives each thread its own copy, but initializes it
 !    better than shared for read-only vars
 ! private gives each thread its own copy
-!$omp parallel private(vs, xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
+!$omp parallel default(none) &
+!$omp          private(vs, xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
 !$omp          firstprivate(cstride, ncstates, xjmpstart, xjmpend)  &
 !$omp          shared(vecin, vecout)  &
 !$omp          shared(vec2threadchunkm1) &
+!$omp          shared(pstart, pstride, csdstart) &
 !$omp          shared(n2b_op, n2b_1sd, n2b_2sd, n2b_phase), reduction(+:dmatnn)
          num_threads =  omp_get_num_threads()
          mythread = omp_get_thread_num()
@@ -449,11 +455,13 @@ case ('f')
 !$omp end parallel
 
 case ('b')
-!$omp parallel private(vs, xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
+!$omp parallel default(none) &
+!$omp          private(vs, xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
 !$omp          firstprivate(cstride, ncstates, xjmpstart, xjmpend)  &
 !$omp          shared(vecin, vecout)  &
 !$omp          shared(vec2threadchunkm1) &
+!$omp          shared(pstart, pstride, csdstart) &
 !$omp          shared(n2b_op, n2b_1sd, n2b_2sd, n2b_phase), reduction(+:dmatnnhc)
          num_threads =  omp_get_num_threads()
          mythread = omp_get_thread_num()
@@ -578,7 +586,8 @@ subroutine applyhPNbundled_den (hchar,startbundle,endbundle )
 !
   if( hchar /= 'b' )then
 
-!$omp parallel do private(vs, mythread,startp_thread,npjmps_thread)           &
+!$omp parallel do default(none) &
+!$omp          private(vs, mythread,startp_thread,npjmps_thread)           &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,b,c,d)   &
 !$omp          private(coplabel,doplabel,xme,statei,statef)                   &
 !$omp          shared(vec2threadchunkm1) &
@@ -627,15 +636,20 @@ subroutine applyhPNbundled_den (hchar,startbundle,endbundle )
 else
 !---- Backward direction using hermiticity ------------------- 
 
-!$omp parallel do private(vs, mythread,startn_thread,nnjmps_thread)           &
+! Ken 22Dec2026 : found missing private var npjmps_thread, startp_thread
+!$omp parallel do default(none) &
+!$omp          private(vs, mythread,startn_thread,nnjmps_thread)           &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,b,c,d)   &
 !$omp          private(coplabel,doplabel,xme,statei,statef)                   &
+!$omp          private(npjmps_thread, startp_thread) &
 !$omp          firstprivate(pjmpstart, pjmpend)                     &
 !$omp          shared(vec2threadchunkm1)                            &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)    &
 !$omp          shared(ibundle,opbundle)    &
 !$omp          shared(n1b_isd,n1b_fsd,n1b_phase,n1b_cop,n1b_dop)    &
-!$omp          shared(cpnpair,dpnpair,vecin,vecout),reduction(+:dmatpn)
+!$omp          shared(cpnpair,dpnpair,vecin,vecout) &
+!$omp          shared(njmpstart, njmpend) &
+!$omp          reduction(+:dmatpn)
   do mythread = 0, numnthreads-1
 
      startn_thread = opbundle(ibundle)%startn_thread(mythread)     !  starting position for proton 1-body jumps for this thread

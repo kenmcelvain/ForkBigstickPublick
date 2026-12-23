@@ -350,13 +350,19 @@ end subroutine prepare_to_uncouplePNtbme
 !----------------- OKAY, NOW READY TO GO!!!  --------------------
 ! OPENMP TEMP TURNED OFF WHILE I DEBUG TR OPTION (I think the problem is elsewhere, but this is to make sure)
 
-!!$omp parallel do private(nme,dindx,cindx,first,nsection,pairstart,dpair,cpair, & 
-!!$omp          m, par,i,j,k,l,isps,jsps,ksps,lsps,ith,jth,kth,lth, & 
-!!$omp           ia,ib,ic,id,ji,jj,jk,jl,mi,mj,mk,ml,gi,gj,gk,gl, & 
-!!$omp          phaseij,phasekl,ktr,ltr,itbme,itbmetr, pair1,pair11,pair2,pair22, &
-!!$omp          indx,jmin,jmax,jtot, vtmp,ppar,pcref,pcstart), & 
-!!$omp  shared(cpnpair,dpnpair,phasepnpair,vmatpn)
-
+! Ken 22Dec2026:  Serious problems in omp setup.   Needed reduction for n0, a number locally
+!                 Variables itr, jtr were omitted from private list!   I found using default(none)
+!$omp parallel do default(none) &
+!$omp reduction(+:n0) &
+!$omp private(nme,dindx,cindx,first,nsection,pairstart,dpair,cpair, & 
+!$omp          m, par,i,j,k,l,isps,jsps,ksps,lsps,ith,jth,kth,lth, & 
+!$omp           ia,ib,ic,id,ji,jj,jk,jl,mi,mj,mk,ml,gi,gj,gk,gl, & 
+!$omp          phaseij,phasekl,ktr,ltr,itbme,itbmetr, pair1,pair11,pair2,pair22, &
+!$omp          indx,jmin,jmax,jtot, vtmp,ppar,pcref,pcstart, itr, jtr), & 
+!$omp shared(cpnpair,dpnpair,phasepnpair,vmatpn,nmatpn, nmesum, uncouple, useTRnew, &
+!$omp         iref, istart, dpairstart, dpairstop, PN2, hspsqn, numorb, dens2bflag, &
+!$omp         menu_char, hchar, &
+!$omp         PNcouplemap, pncouples, pnme, print_matrix, matrix_file, countsection)
       do isection = 1,countsection   ! this is a dividing up for OpenMP parallelism
       nme = nmesum(isection)
       dindx = 1
@@ -572,7 +578,7 @@ end subroutine prepare_to_uncouplePNtbme
           dindx = dindx + 1
       enddo  ! loop over dpair
       end do ! loop over isection
-!!$omp end parallel do
+!$omp end parallel do
 !      print*,vmatpn(:)
       
       nme = nme + (nsection)*(nsection)  ! need to do for the last one
