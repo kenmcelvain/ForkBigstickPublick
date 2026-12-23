@@ -1302,6 +1302,7 @@ subroutine BMPI_REDUCE_REAL4_SCALARIP(sendbuf, count, op, root, comm, ierr)
    integer :: rank
    integer :: rierr
    integer :: csize
+   real(kind=4) :: ignored(1)
 
    if(count /= 1) call BMPI_ERR("REDUCE of scalar with count/=1")
    call MPI_COMM_SIZE(comm, csize, ierr)
