@@ -270,7 +270,7 @@ openmp-mpi :
 	$(MAKE) F90=$(MPI90_COMPILER) F77=$(MPI77_COMPILER) F90CFLAGS=$(MPICFLAGS) LFLAGS=$(LFLAGS_all) MP_FLAGS=$(OPENMP_COMPILE) \
 MP_LINK=$(OPENMP_LINK) EX=$(bin_dir)/bigstick-mpi-omp
 
-gopenmp-mpi :
+gfortran-openmp-mpi gopenmp-mpi :
 	$(MAKE) F90=mpifort F77=mpifort F90CFLAGS=$(GMPICFLAGS) F77CFLAGS=$(F77GCFLAGS) LFLAGS=$(LFLAGS_all) MP_FLAGS=-fopenmp \
 MP_LINK=-fopenmp  EX=$(bin_dir)/bigstick-mpi-omp
 
