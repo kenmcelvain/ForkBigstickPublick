@@ -240,15 +240,15 @@ subroutine survey_geneologies(it, nbody,iprocs)
    allocate(descent%sector(nsectors(it)), stat=aerr)
    if(aerr /= 0) call memerror("survey_geneologies 2")
    call clocker('des','sta')
-!$omp PARALLEL DO default(none)  &
+!$omp parallel do default(none)  &
 !$omp shared(nsectors, it, nbody, descent) &
-!$omp SCHEDULE(STATIC)
+!$omp schedule(static)
    do is = 1,nsectors(it)
 !--- CHECK WHETHER SECTORS BELONG TO THIS PROCESSOR --
 
       call sectordescent(it,is,nbody,descent%sector(is))
    enddo ! is
-!$OMP END PARALLEL DO
+!$omp end parallel do
 
    call setup_grouples(it,nbody,0)
    if(iproc==0)print*,' Grouples set up! '

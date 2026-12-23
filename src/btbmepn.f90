@@ -352,6 +352,7 @@ end subroutine prepare_to_uncouplePNtbme
 
 ! Ken 22Dec2026:  Serious problems in omp setup.   Needed reduction for n0, a number locally
 !                 Variables itr, jtr were omitted from private list!   I found using default(none)
+! Ken 22Dec2026: Renabled OMP for loop after fixes.
 !$omp parallel do default(none) &
 !$omp reduction(+:n0) &
 !$omp private(nme,dindx,cindx,first,nsection,pairstart,dpair,cpair, & 

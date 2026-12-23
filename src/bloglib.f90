@@ -48,7 +48,7 @@ subroutine report
    write(resultfile,*)' Run date: ',date(1:4),'-',date(5:6),'-',date(7:8)
    write(resultfile,*)' Menu choice: ',menu_char
    write(resultfile,*) 
- !$omp parallel default(none) shared(num_threads,iproc)  
+ !$omp parallel default(none) shared(num_threads)  
  !$omp single
     num_threads = omp_get_num_threads()
  !$omp end single
@@ -178,7 +178,7 @@ subroutine writelogfile(writedirective)
     write(logfile,*) 
     write(logfile,*) "Running on NERSC_HOST: ", TRIM(nersc_host)
     write(logfile,*)"scratch_dir (*.wfn,...): ", TRIM(scratch_dir)
-  !$omp parallel default(none) shared(num_threads,iproc)  
+  !$omp parallel default(none) shared(num_threads)  
   !$omp single
      num_threads = omp_get_num_threads()
   !$omp end single

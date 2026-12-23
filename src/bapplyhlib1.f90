@@ -396,7 +396,7 @@ subroutine applyhPPbundled_g (vchar,hchar,startbundle,endbundle )
 
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
-! Ken 22Dec2026:  Fixed missing private vars - serious error
+! Ken 22Dec2026:  Found missing private vars: psdi, psdf
 !$omp parallel default(none) &
 !$omp      private(xjmp, Xoplabel, xme, num_threads, mythread,nsd, pinfo)    &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
@@ -1515,7 +1515,7 @@ subroutine applyhPPPbundled_g (vchar,hchar,startbundle,endbundle )
 
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
-! Ken 22Dec2026:  Missed private for psdi,psdf!!
+! Ken 22Dec2026:  Found missing private vars: psdi,psdf!!
 !$omp parallel default(none) &
 !$omp          private(xjmp, Xoplabel, xme, num_threads, mythread, vs)      &
 !$omp          private(voutp) &

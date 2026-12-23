@@ -1040,10 +1040,10 @@ subroutine BMPI_REDUCE_INTEGER4_VECIP(sendbuf,  count, op, root, comm, ierr)
       ! this is truely awful - can only use MPI_IN_PLACE in root
       if(rank == root) then
          call MPI_REDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_INTEGER4, op, root, comm, ierr)
-      else ! Ken 22Dec2026: second arg should not be copy - trapped in mvapich
+      else ! Ken 22Dec2026: second arg in non-root should not be copy - trapped in modern mvapich
          call MPI_REDUCE(sendbuf(ss:se), ignored, scnt, MPI_INTEGER4, op, root, comm, ierr)
       endif
-	  if (ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: Should we trap or return the error?
+	  if (ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: Immediately return error
       ss = se + 1
    end do
 end subroutine BMPI_REDUCE_INTEGER4_VECIP
@@ -1068,7 +1068,7 @@ subroutine BMPI_REDUCE_INTEGER4_SCALARIP(sendbuf, count, op, root, comm, ierr)
    call MPI_COMM_RANK(comm, rank, rierr)
    if(rank == root) then
       call MPI_REDUCE(MPI_IN_PLACE, sendbuf, count, MPI_INTEGER4, op, root, comm, ierr)
-   else
+   else ! Ken 22Dec2026: second arg in non-root should not be copy - trapped in modern mvapich
       call MPI_REDUCE(sendbuf, ignored, count, MPI_INTEGER4, op, root, comm, ierr)
    end if
 end subroutine BMPI_REDUCE_INTEGER4_SCALARIP
@@ -1162,7 +1162,7 @@ subroutine BMPI_REDUCE_INTEGER8_VECIP(sendbuf,  count, op, root, comm, ierr)
       scnt = int(se - ss,4) + 1
       if(rank == root) then
          call MPI_REDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_INTEGER8, op, root, comm, ierr)
-      else ! Ken 22Dec2026: Again, for MPI_IN_PLACE, non-root should not pass buffer twice
+      else ! Ken 22Dec2026: second arg in non-root should not be copy - trapped in modern mvapich
          call MPI_REDUCE(sendbuf(ss:se), ignored, scnt, MPI_INTEGER8, op, root, comm, ierr)
       end if
 	  if (ierr /= MPI_SUCCESS) return
@@ -1190,7 +1190,7 @@ subroutine BMPI_REDUCE_INTEGER8_SCALARIP(sendbuf, count, op, root, comm, ierr)
    call MPI_COMM_RANK(comm, rank, rierr)
    if(rank == root) then
       call MPI_REDUCE(MPI_IN_PLACE, sendbuf, count, MPI_INTEGER8, op, root, comm, ierr)
-   else
+   else ! Ken 22Dec2026: second arg in non-root should not be copy - trapped in modern mvapich
       call MPI_REDUCE(sendbuf, ignored, count, MPI_INTEGER8, op, root, comm, ierr)
    end if
 end subroutine BMPI_REDUCE_INTEGER8_SCALARIP
@@ -1229,7 +1229,7 @@ subroutine BMPI_REDUCE_REAL4_VEC(sendbuf, recvbuf, count, op, root, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_REDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_REAL4, op, root, comm, ierr)
-	  if(ierr /= MPI_SUCCESS) return ! pass error up to caller
+	  if(ierr /= MPI_SUCCESS) return ! Ken 22Dec2026: pass error up to caller
       ss = se + 1
       rs = re + 1
    end do
@@ -1285,7 +1285,7 @@ subroutine BMPI_REDUCE_REAL4_VECIP(sendbuf,  count, op, root, comm, ierr)
       scnt = int(se - ss,4) + 1
       if(rank == root) then
          call MPI_REDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_REAL4, op, root, comm, ierr)
-      else
+      else ! Ken 22Dec2026: second arg in non-root should not be copy - trapped in modern mvapich
          call MPI_REDUCE(sendbuf(ss:se), ignored, scnt, MPI_REAL4, op, root, comm, ierr)
       end if
       ss = se + 1
@@ -1408,7 +1408,7 @@ subroutine BMPI_REDUCE_REAL8_VECIP(sendbuf,  count, op, root, comm, ierr)
       scnt = int(se - ss,4) + 1
       if(rank == root) then
          call MPI_REDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_REAL8, op, root, comm, ierr)
-      else ! Ken 22Dec2026: don't pass sendbuf twice in non root rank
+      else ! Ken 22Dec2026: second arg in non-root should not be copy - trapped in modern mvapich
          call MPI_REDUCE(sendbuf(ss:se), ignored, scnt, MPI_REAL8, op, root, comm, ierr)
       end if
 	  if(ierr /= MPI_SUCCESS) return ! pass error up
@@ -1436,7 +1436,7 @@ subroutine BMPI_REDUCE_REAL8_SCALARIP(sendbuf, count, op, root, comm, ierr)
    call MPI_COMM_RANK(comm, rank, rierr)
    if(rank == root) then
       call MPI_REDUCE(MPI_IN_PLACE, sendbuf, count, MPI_REAL8, op, root, comm, ierr)
-   else ! Ken 22Dec2026: Don't pass sendbuf twice
+   else ! Ken 22Dec2026: second arg in non-root should not be copy - trapped in modern mvapich
       call MPI_REDUCE(sendbuf, ignored, count, MPI_REAL8, op, root, comm, ierr)
    end if
 end subroutine BMPI_REDUCE_REAL8_SCALARIP
@@ -1479,7 +1479,7 @@ subroutine BMPI_ALLREDUCE_INTEGER4_VEC(sendbuf, recvbuf, count, op, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_INTEGER4, op, comm, ierr)
-      if(ierr /= MPI_SUCCESS) return
+      if(ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: pass error immediately to caller
       ss = se + 1
       rs = re + 1
    end do
@@ -1530,7 +1530,7 @@ subroutine BMPI_ALLREDUCE_INTEGER4_VECIP(sendbuf,  count, op, comm, ierr)
       if(over > 0) se = se - over
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_INTEGER4, op, comm, ierr)
-      if(ierr /= MPI_SUCCESS) return
+      if(ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: pass error immediately to caller
       ss = se + 1
    end do
 end subroutine BMPI_ALLREDUCE_INTEGER4_VECIP
@@ -1586,7 +1586,7 @@ subroutine BMPI_ALLREDUCE_INTEGER8_VEC(sendbuf, recvbuf, count, op, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_INTEGER8, op, comm, ierr)
-      if(ierr /= MPI_SUCCESS) return
+      if(ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: pass error immediately to caller
       ss = se + 1
       rs = re + 1
    end do
@@ -1637,7 +1637,7 @@ subroutine BMPI_ALLREDUCE_INTEGER8_VECIP(sendbuf,  count, op, comm, ierr)
       if(over > 0) se = se - over
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_INTEGER8, op, comm, ierr)
-      if(ierr /= MPI_SUCCESS) return
+      if(ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: pass error immediately to caller
       ss = se + 1
    end do
 end subroutine BMPI_ALLREDUCE_INTEGER8_VECIP
@@ -1693,7 +1693,7 @@ subroutine BMPI_ALLREDUCE_REAL4_VEC(sendbuf, recvbuf, count, op, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_REAL4, op, comm, ierr)
-      if(ierr /= MPI_SUCCESS) return
+      if(ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: pass error immediately to caller
       ss = se + 1
       rs = re + 1
    end do
@@ -1744,7 +1744,7 @@ subroutine BMPI_ALLREDUCE_REAL4_VECIP(sendbuf,  count, op, comm, ierr)
       if(over > 0) se = se - over
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_REAL4, op, comm, ierr)
-      if(ierr /= MPI_SUCCESS) return
+      if(ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: pass error immediately to caller
       ss = se + 1
    end do
 end subroutine BMPI_ALLREDUCE_REAL4_VECIP
@@ -1800,7 +1800,7 @@ subroutine BMPI_ALLREDUCE_REAL8_VEC(sendbuf, recvbuf, count, op, comm, ierr)
       end if
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(sendbuf(ss:se), recvbuf(rs:re), scnt, MPI_REAL8, op, comm, ierr)
-      if(ierr /= MPI_SUCCESS) return
+      if(ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: pass error immediately to caller
       ss = se + 1
       rs = re + 1
    end do
@@ -1852,7 +1852,7 @@ subroutine BMPI_ALLREDUCE_REAL8_VECIP(sendbuf,  count, op, comm, ierr)
       if(over > 0) se = se - over
       scnt = int(se - ss,4) + 1
       call MPI_ALLREDUCE(MPI_IN_PLACE, sendbuf(ss:se), scnt, MPI_REAL8, op, comm, ierr)
-      if(ierr /= MPI_SUCCESS) return
+      if(ierr /= MPI_SUCCESS) return  ! Ken 22Dec2026: pass error immediately to caller
       ss = se + 1
    end do
 end subroutine BMPI_ALLREDUCE_REAL8_VECIP

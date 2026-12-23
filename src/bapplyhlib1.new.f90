@@ -895,7 +895,7 @@ subroutine applyhNNbundled_orig (vchar,hchar,startbundle,endbundle )
 ! firstprivate gives each thread its own copy, but initializes it
 !    better than shared for read-only vars
 ! private gives each thread its own copy
-! Ken 22Dec2026: Found missing private variables: pstride)
+! Ken 22Dec2026: Found missing private variables: pstride
 !$omp parallel private(vs, xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
 !$omp          private(voutp) &

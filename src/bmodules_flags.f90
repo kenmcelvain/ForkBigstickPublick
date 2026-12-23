@@ -115,7 +115,7 @@ module flagger
    logical,parameter :: asklancmemstore = .false. ! .true.
 ! following controls max storage of lanczos vectors on one MPI process
    ! integer(8),parameter :: maxpiecedimdefault = 4000000000_8   ! uses 1 Gb under normal defaults
-   integer(8),parameter :: maxpiecedimdefault = 80000000000_8   ! uses 1 Gb under normal defaults
+   integer(8),parameter :: maxpiecedimdefault  = 10000000000_8   ! uses 1 Gb under normal defaults
 !   integer(8) :: maxpiecedimdefault = 250000000   ! uses 1 Gb under normal defaults
    integer :: minpiece = 1000     ! suggested minimum size for pieces; if too small then inefficient
 

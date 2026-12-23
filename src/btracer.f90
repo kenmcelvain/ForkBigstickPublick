@@ -1348,7 +1348,7 @@ subroutine applyhPPtraceonly (hchar,startbundle,endbundle )
 
   !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
   !          this makes for simple OpenMP threading
-  ! Ken 22Dec2026:  Found missing private for psdi,psdf
+  ! Ken 22Dec2026:  Found missing private vars:  psdi,psdf
   !$omp parallel default(none) &
   !$omp          private(vs,xjmp, Xoplabel, xme, num_threads, mythread,nsd, pinfo)    &
   !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
@@ -1668,7 +1668,7 @@ subroutine applyhNNtraceonly(hchar,startbundle,endbundle )
  ! firstprivate gives each thread its own copy, but initializes it
  !    better than shared for read-only vars
  ! private gives each thread its own copy
- ! Ken 22Dec2026:  found missing private pstride
+ ! Ken 22Dec2026:  found missing private var: pstride
  !$omp parallel default(none) &
  !$omp          private(vs, xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
  !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &

@@ -1341,6 +1341,7 @@ subroutine applyhPNbundled_block_omp (vchar,hchar,startbundle,endbundle )
    vecout => blockvec_2
 
 ! schedule is dynamic because runtime per step is variable
+! Ken 22Dec2026: Found missing private vars: nnjmps_thread, startn_thread
 !$omp parallel default(none) &
 !$omp     private(ibundle, fs, ivec, bleft, bright)           &
 !$omp     private(mythread)                          &

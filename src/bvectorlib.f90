@@ -1069,7 +1069,6 @@ istate1 = Lstart - 1
        sumover=otmp
   end if
 
-! KSM:  made ivec shared.  It was private, which leads to it not being initialized
 !$omp parallel do default(none) &
 !$omp    private(istate,vtmp) &
 !$omp    shared(istate1, sumover, Lvec, ivec, v, Ldim)

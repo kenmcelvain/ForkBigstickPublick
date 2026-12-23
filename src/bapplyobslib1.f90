@@ -753,7 +753,7 @@ subroutine applyobsSPEbundled(ibundle,ivec)
   end if
 
 ! Ken 22Dec2026:  Notice that this is missing $   from !$omp
-! I won't enable 
+!                 I won't enable
 !omp parallel do default(none) reduction(+:xj2,xt2) & 
 !omp private(ip,in,pspe,nspe,ibasis,pT2spe,nT2spe,v) & 
 !omp  shared(psdstart,psdend,nsdstart,nsdend,vec1) & 

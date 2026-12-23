@@ -1299,6 +1299,7 @@ subroutine br_transform_basis_restricted(dim_all,eiglvec,ivecstart,ivecstop)
          end do
          tmpvec(pos+1-ivecstart) = real(dtmp, kind=lanc_prec) ! dtmp is higher precision so sum is accurate
       end do
+!$omp end parallel do
 
       ! now replace the column in the history buffer
       do pos = ivecstart,ivecstop

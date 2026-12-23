@@ -892,6 +892,7 @@ subroutine shiva2(ith)
      end do !i
 	 countbhops(iblock)=ndbhops
   enddo ! iblock
+  !$omp end parallel do
   
   ndbhops = 0
   do iblock = 1,nhblocks
