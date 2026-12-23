@@ -49,7 +49,9 @@ subroutine report
    write(resultfile,*)' Menu choice: ',menu_char
    write(resultfile,*) 
  !$omp parallel default(none) shared(num_threads,iproc)  
+ !$omp single
     num_threads = omp_get_num_threads()
+ !$omp end single
  !$omp end parallel
  write(resultfile,*)'Number of MPI processors =',nproc, ', with # OpenMP threads = ', num_threads
    
@@ -177,7 +179,9 @@ subroutine writelogfile(writedirective)
     write(logfile,*) "Running on NERSC_HOST: ", TRIM(nersc_host)
     write(logfile,*)"scratch_dir (*.wfn,...): ", TRIM(scratch_dir)
   !$omp parallel default(none) shared(num_threads,iproc)  
+  !$omp single
      num_threads = omp_get_num_threads()
+  !$omp end single
   !$omp end parallel
     write(logfile,*)'Number of MPI processors =',nproc, ', with # OpenMP threads = ', num_threads
 	if(num_threads > 1)then

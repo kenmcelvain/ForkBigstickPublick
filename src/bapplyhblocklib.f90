@@ -459,15 +459,15 @@ subroutine applyhNNbundled_block (hchar,startbundle,endbundle )
 ! firstprivate gives each thread its own copy, but initializes it
 !    better than shared for read-only vars
 ! private gives each thread its own copy
-! Ken 22Dec2026: found missing private vars:  locationf, locationi
+! Ken 22Dec2026: found missing private vars:  locationf, locationi, pstride
 !$omp parallel default(none) &
 !$omp          private(xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
 !$omp          private(istart, iend, chunk, csd, csd_index, ivec,statef,statei)  &
-!$omp          private(locationf, locationi) &
+!$omp          private(locationf, locationi, pstride) &
 !$omp          firstprivate(cstride, ncstates, xjmpstart, xjmpend)  &
 !$omp          shared(n2b_op, n2b_1sd, n2b_2sd, n2b_phase, hmatnn,block_1,block_2) &
 !$omp          shared(dimblock) &
-!$omp          shared(pstart, pstride, csdstart) &
+!$omp          shared(pstart, csdstart) &
 !$omp          shared(blockvec_1, blockvec_2)
          num_threads =  omp_get_num_threads()
          mythread = omp_get_thread_num()
@@ -655,6 +655,7 @@ else
 !$omp          private(coplabel,doplabel,xme,ivec,statei,statef)                   &
 !$omp          private(npjmps_thread, startp_thread, locationi, locationf) &
 !$omp          firstprivate(pjmpstart, pjmpend)                     &
+!$omp          shared(numnthreads) &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)    &
 !$omp          shared(ibundle,opbundle)    &
 !$omp          shared(n1b_isd,n1b_fsd,n1b_phase,n1b_cop,n1b_dop)    &
@@ -991,13 +992,13 @@ subroutine applyhNNNbundled_block (hchar,startbundle,endbundle )
 
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
-! Ken 22Dec2026: Found missing private vars: locationf, locationi
+! Ken 22Dec2026: Found missing private vars: locationf, locationi, pstride
 !$omp parallel default(none) &
 !$omp          private(xjmp, Xoplabel, xme, num_threads, mythread)      &
 !$omp          private(istart, iend, chunk, csd, csd_index, ivec,statef,statei)  &
 !$omp          private(statef_start,statef_end,psd) & 
-!$omp          private(locationf, locationi) &
-!$omp          shared(cstride, ncstates,xjmpstart,xjmpend,pstride)  &
+!$omp          private(locationf, locationi, pstride) &
+!$omp          shared(cstride, ncstates,xjmpstart,xjmpend)  &
 !$omp          shared(n3b_op, n3b_1sd, n3b_2sd, n3b_phase, hmatnnn,block_1,block_2) &
 !$omp          shared(dimblock, pstart, csdstart) &
 !$omp          shared(blockvec_1, blockvec_2)

@@ -107,7 +107,9 @@ subroutine setup_localvectors
 
    ! allocate memory for each thread to write to in OpenMP mode
 !$omp parallel default(none) shared(num_threads)
+!$omp single
    num_threads = omp_get_num_threads();
+!$omp end single
 !$omp end parallel
    ompNumThreads = num_threads
    useVec2Thread = useNewReorthog .and. (ompNumThreads > 1) .and. wantUseVec2Thread

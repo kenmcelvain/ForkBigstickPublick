@@ -98,14 +98,15 @@ module flagger
    logical :: restrictjumps = .true.         ! if .true. then only store relevant jumps on a node
    logical :: setjumpceiling = .true.         ! memory ceiling on storing jumps
 !   real    :: maxjumpmemory_default  = 32.5    ! in Gb
-   real    :: maxjumpmemory_default  = 128.0    ! in Gb  KSM - for DM runs on Edison
+   ! real    :: maxjumpmemory_default  = 128.0    ! in Gb  KSM - for DM runs on Edison
+   real    :: maxjumpmemory_default  = 256.0    ! in Gb  KSM - for DM runs on Edison
    
    real :: maxfrac_sectjump_store  = 0.99  ! what fraction of maxjumpmemory_default can jumps in a single sector jump take up
    
 !............ STORAGE OF LANCZOS VECTORS IN CORE...........
 !              FIRST FOR A SINGLE PROCESSOR
    logical :: enablelanczosincore1 = .true.
-   real    :: maxlanczosstorage1 = 16.000    ! in Gb
+   real    :: maxlanczosstorage1 = 128.000    ! in Gb
 
 !..............................................................
 !              MULTIPLE MPI PROCESSORS
@@ -113,7 +114,8 @@ module flagger
                                            ! otherwise they are written to disk
    logical,parameter :: asklancmemstore = .false. ! .true.
 ! following controls max storage of lanczos vectors on one MPI process
-   integer(8),parameter :: maxpiecedimdefault = 4000000000_8   ! uses 1 Gb under normal defaults
+   ! integer(8),parameter :: maxpiecedimdefault = 4000000000_8   ! uses 1 Gb under normal defaults
+   integer(8),parameter :: maxpiecedimdefault = 80000000000_8   ! uses 1 Gb under normal defaults
 !   integer(8) :: maxpiecedimdefault = 250000000   ! uses 1 Gb under normal defaults
    integer :: minpiece = 1000     ! suggested minimum size for pieces; if too small then inefficient
 

@@ -411,13 +411,15 @@ case ('f')
 ! firstprivate gives each thread its own copy, but initializes it
 !    better than shared for read-only vars
 ! private gives each thread its own copy
+! Ken 22Dec2026: Found missing private variables: pstride
 !$omp parallel default(none) &
 !$omp          private(vs, xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
+!$omp          private(pstride) &
 !$omp          firstprivate(cstride, ncstates, xjmpstart, xjmpend)  &
 !$omp          shared(vecin, vecout)  &
 !$omp          shared(vec2threadchunkm1) &
-!$omp          shared(pstart, pstride, csdstart) &
+!$omp          shared(pstart, csdstart) &
 !$omp          shared(n2b_op, n2b_1sd, n2b_2sd, n2b_phase), reduction(+:dmatnn)
          num_threads =  omp_get_num_threads()
          mythread = omp_get_thread_num()
@@ -455,13 +457,15 @@ case ('f')
 !$omp end parallel
 
 case ('b')
+! Ken 22Dec2026: Found missing private variable: pstride
 !$omp parallel default(none) &
 !$omp          private(vs, xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
+!$omp          private(pstride) &
 !$omp          firstprivate(cstride, ncstates, xjmpstart, xjmpend)  &
 !$omp          shared(vecin, vecout)  &
 !$omp          shared(vec2threadchunkm1) &
-!$omp          shared(pstart, pstride, csdstart) &
+!$omp          shared(pstart, csdstart) &
 !$omp          shared(n2b_op, n2b_1sd, n2b_2sd, n2b_phase), reduction(+:dmatnnhc)
          num_threads =  omp_get_num_threads()
          mythread = omp_get_thread_num()
@@ -643,6 +647,7 @@ else
 !$omp          private(coplabel,doplabel,xme,statei,statef)                   &
 !$omp          private(npjmps_thread, startp_thread) &
 !$omp          firstprivate(pjmpstart, pjmpend)                     &
+!$omp          shared(numnthreads) &
 !$omp          shared(vec2threadchunkm1)                            &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)    &
 !$omp          shared(ibundle,opbundle)    &

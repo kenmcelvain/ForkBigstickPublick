@@ -436,10 +436,12 @@ subroutine applyhPPbundled_orig (vchar,hchar,startbundle,endbundle )
 
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
+! Ken 22Dec2026: Found missing private variables:   psdi, psdf
 !$omp parallel private(vs,xjmp, Xoplabel, xme, num_threads, mythread,nsd, pinfo)    &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
 !$omp          private(statefoff, stateistart, stateistop, prod)  &
 !$omp          private(voutp) &
+!$omp          private(psdi, psdf) &
 !$omp          firstprivate(cstride, ncstates, xjmpstart,xjmpend)  &
 !$omp          shared(vecin, vecout)  &
 !$omp          shared(vec2threadchunkm1) &
@@ -893,9 +895,11 @@ subroutine applyhNNbundled_orig (vchar,hchar,startbundle,endbundle )
 ! firstprivate gives each thread its own copy, but initializes it
 !    better than shared for read-only vars
 ! private gives each thread its own copy
+! Ken 22Dec2026: Found missing private variables: pstride)
 !$omp parallel private(vs, xjmp, Xoplabel, xme, num_threads, mythread,psd)         &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
 !$omp          private(voutp) &
+!$omp          private(pstride) &
 !$omp          firstprivate(cstride, ncstates, xjmpstart, xjmpend)  &
 !$omp          shared(vecin, vecout)  &
 !$omp          shared(vec2threadchunkm1) &
@@ -1319,10 +1323,12 @@ subroutine applyhPNbundled_orig (vchar,hchar,startbundle,endbundle )
 else
 !---- Backward direction using hermiticity ------------------- 
 !print*,ibundle,numnthreads, 'threads 794 '
+! Ken 22Dec2026: Found missing private variables: startp_thread, npjmps_thread
 !$omp parallel do private(vs, mythread,startn_thread,nnjmps_thread)           &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,b,c,d)   &
 !$omp          private(coplabel,doplabel,xme,statei,statef)                   &
 !$omp          private(voutp) &
+!$omp          private(startp_thread, npjmps_thread)                &
 !$omp          firstprivate(pjmpstart, pjmpend)                     &
 !$omp          shared(vec2threadchunkm1)                            &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)    &
@@ -1516,6 +1522,7 @@ subroutine applyhPNbundled_thread (vchar,hchar,startbundle,endbundle )
       end select
 
 ! schedule is dynamic because runtime per step is variable
+! Ken 22Dec2026: Found missing private variables: startn_thread, nnjmps_thread
 !$omp parallel do                                               &
 !$omp     private(ibundle)                                      &
 !$omp     private(vs, mythread, voutp)                          &
@@ -1526,6 +1533,7 @@ subroutine applyhPNbundled_thread (vchar,hchar,startbundle,endbundle )
 !$omp     private(a, b, c, d)                                   &
 !$omp     private(phasep, phasen, coplabel, doplabel)           &
 !$omp     private(xme, nsdi, nsdf, statei, statef)              &
+!$omp     private(startn_thread, nnjmps_thread)                 &
 !$omp     shared(useVec2Thread)                                 &
 !$omp     shared(vec2threadchunkm1)                             &
 !$omp     shared(vchar, hchar)                                  &
@@ -2371,11 +2379,13 @@ subroutine applyhNNNbundled_g (vchar,hchar,startbundle,endbundle )
 
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
+! Ken 22Dec2026: Found missing private variables: pstride
 !$omp parallel private(xjmp, Xoplabel, xme, num_threads, mythread,vs)      &
 !$omp          private(voutp) &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
 !$omp          private(statef_start,statef_end,psd) & 
-!$omp          shared(vecin, cstride, vecout,  ncstates,xjmpstart,xjmpend,pstride)  &
+!$omp          private(pstride) &
+!$omp          shared(vecin, cstride, vecout,  ncstates,xjmpstart,xjmpend)  &
 !$omp          shared(vec2threadchunkm1)            &
 !$omp          shared(n3b_op, n3b_1sd, n3b_2sd, n3b_phase, hmatnnn)
          num_threads =  omp_get_num_threads()

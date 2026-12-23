@@ -1706,12 +1706,14 @@ subroutine applyhNNNbundled_g (vchar,hchar,startbundle,endbundle )
 
 !--------- OUTER LOOP OVER CONJUGATE NEUTRON SDs---------
 !          this makes for simple OpenMP threading
+! Ken 22Dec2026: Found missing private variables:  pstride
 !$omp parallel default(none) &
 !$omp          private(xjmp, Xoplabel, xme, num_threads, mythread,vs)      &
 !$omp          private(voutp) &
 !$omp          private(istart, iend, chunk, csd, csd_index, statef,statei)  &
 !$omp          private(statef_start,statef_end,psd) & 
-!$omp          shared(vecin, cstride, vecout,  ncstates,xjmpstart,xjmpend,pstride)  &
+!$omp          private(pstride) &
+!$omp          shared(vecin, cstride, vecout,  ncstates,xjmpstart,xjmpend)  &
 !$omp          shared(vec2threadchunkm1)            &
 !$omp          shared(pstart, csdstart, v2e, v2s) &
 !$omp          shared(vec2threadflat, vec2threadchunk, useVec2Thread) &
@@ -1972,6 +1974,7 @@ else
 !$omp          private(voutp) &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,bb,c,dd) &
 !$omp          private(coplabel,doplabel,xme,statei,statef)                   &
+!$omp          shared(numnthreads) &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)    &
 !$omp          shared(ibundle,opbundle)    &
 !$omp          shared(vec2threadchunkm1)   &
@@ -2244,6 +2247,7 @@ else
 !$omp          private(voutp) &
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,bb,c,dd) &
 !$omp          private(coplabel,doplabel,xme,statei,statef)                   &
+!$omp          shared(numnthreads) &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)    &
 !$omp          shared(ibundle,opbundle)    &
 !$omp          shared(n2b_isd,n2b_fsd,n2b_phase,n2b_cop,n2b_dop)    &

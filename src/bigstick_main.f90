@@ -228,7 +228,9 @@ program bigstick_main
 !$omp  private(num_threads, mythread) &
 !$omp  shared(num_threads_global, iproc, dosortjumps, nproc)  
    num_threads = omp_get_num_threads()
+!$omp single
    num_threads_global=num_threads
+!$omp end single
    mythread = omp_get_thread_num()
    if ( iproc == 0 .and. mythread == 0 ) write(6,*)'Number of MPI processors =',nproc, ', NUM_THREADS = ', num_threads
 

@@ -530,7 +530,9 @@ subroutine set_bundledXY_threadstart
    if(iproc==0)print*,' SORTING THREADS '
    
 !$omp parallel default(none) shared(num_threads)  
+!$omp single
    num_threads = omp_get_num_threads()
+!$omp end single
 !$omp end parallel
 
    eff_avg = 0.0

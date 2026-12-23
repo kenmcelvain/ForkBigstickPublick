@@ -1171,6 +1171,7 @@ else
 !$omp          private(pjmp,njmp,psdi,psdf,nsdi,nsdf,phasep,phasen,a,b,c,d)  &
 !$omp          private(coplabel,doplabel,xme,statei,statef)                  &
 !$omp          firstprivate(pjmpstart, pjmpend)                              &
+!$omp          shared(numnthreads)                                           &
 !$omp          shared(p1b_isd,p1b_fsd,p1b_phase,p1b_cop,p1b_dop)             &
 !$omp          shared(ibundle,opbundle)                                      &
 !$omp          shared(n1b_isd,n1b_fsd,n1b_phase,n1b_cop,n1b_dop)             &

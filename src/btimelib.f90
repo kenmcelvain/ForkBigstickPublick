@@ -2222,7 +2222,9 @@ subroutine all_clocks_out
   
   !$omp parallel default(none) &
   !$omp   shared(num_threads)  
+  !$omp single
      num_threads = omp_get_num_threads()
+  !$omp end single
   !$omp end parallel
   
 !------ EVERY PROC SEND THEIR DATA TO PROC ZERO----
