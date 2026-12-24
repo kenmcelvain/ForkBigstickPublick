@@ -1237,25 +1237,32 @@ subroutine br_transform_basis(eiglvec, nkeep, eign)
       if(iproc == 0) print *, "br_transform_basis: nkeep > br_histpos",nkeep,eign,br_histpos
       stop 23
    end if
-   ! process bit by bit to reduce intermediate storage
-   tmpvec = 0.0
-   do i = ostart, ostop
+   ! Ken 24Dec2026: In large runs this got very slow.  Moved omp to outer loop
+   ! to reduce an excessive number of omp launches.  Changed tmpvec to be private
+   ! In my test 183W test case it yields a 100x speedup for the routine.
+   ! I found it because my log file got to the point where the header for the state
+   ! table was written but then nothing happened (no wfn file write) for a long time.
+   !
+   ! Each basis row is independent. Finish every dot product for that row
+   ! before overwriting any of its input, with a private buffer per thread.
 !$omp parallel do default(none) &
-!$omp  private(dtmp,j) &
-!$omp  shared(tmpvec,nkeep,eign,br_histbuf, eiglvec,i)	   
+!$omp   private(pos,j,dtmp,tmpvec) &
+!$omp   shared(ostart,ostop,nkeep,eign,br_histbuf,eiglvec) &
+!$omp   schedule(static)
+   do i = ostart, ostop
       do pos = 1, nkeep  ! for each output vector we want
          dtmp = 0.d0
+		 ! This dot product is the real consumer of runtime.
          do j = 1, eign
             dtmp = dtmp + real(br_histbuf(i, j),kind=8) * real(eiglvec(j, pos), kind=8)
          end do
          tmpvec(pos) = real(dtmp, kind=lanc_prec) ! dtmp is higher precision so sum is accurate
       end do
-!$omp end parallel do
-      ! now replace the column in the history buffer
       do pos = 1, nkeep
          br_histbuf(i, pos) = tmpvec(pos)
       end do
    end do
+!$omp end parallel do
 end subroutine br_transform_basis
 
 ! ADDED IN 7.11.3 FOR OPTION 'jp'
