@@ -22,6 +22,7 @@
 !  optional comments (if not there skip over)
 !
 subroutine report
+   use density_core, only: core_readback, core_neutrons
    use nodeinfo
    use reporter
    use io
@@ -46,7 +47,7 @@ subroutine report
    write(resultfile,*)' BIGSTICK Version ',version,lastmodified
    call date_and_time(date,time,zone,datetimeval)
    write(resultfile,*)' Run date: ',date(1:4),'-',date(5:6),'-',date(7:8)
-   write(resultfile,*)' Menu choice: ',menu_char
+   write(resultfile,*)' Menu choice: ',merge('dxc',menu_char,core_readback)
    write(resultfile,*) 
  !$omp parallel default(none) shared(num_threads)  
  !$omp single
@@ -66,7 +67,7 @@ subroutine report
 	      write(resultfile,*)' Single particle space found in ',spfilename
        endif
    end if
-   write(resultfile,*)'Valence Z = ',np(1),', valence N = ',np(2)
+   write(resultfile,*)'Valence Z = ',np(1),', valence N = ',np(2)+core_neutrons
    if((jz/2)*2==jz)then  ! even
 	   write(resultfile,*)' M = ',jz/2,', parity = ',cparity
    else
@@ -79,17 +80,20 @@ subroutine report
 !....... INFORMAITON ON INTERACTION(S).....
 
 !........ INFORMATION ON LANCZOS RUN.......
-   write(resultfile,*)' Lanczos option ',lanczchar
-   select case (lanczchar)
-      case ('ld')
-	     write(resultfile,*)nkeep,' vectors kept from ',niter,' max iterations '
+   ! dxc reads saved states, so no Lanczos option was initialized.
+   if (.not.core_readback) then
+      write(resultfile,*)' Lanczos option ',lanczchar
+      select case (lanczchar)
+         case ('ld')
+            write(resultfile,*)nkeep,' vectors kept from ',niter,' max iterations '
 
-	  case ('lf')
-   	     write(resultfile,*)nkeep,' vectors kept from ',niter,' iterations (fixed)'
+         case ('lf')
+            write(resultfile,*)nkeep,' vectors kept from ',niter,' iterations (fixed)'
 
-	  case ('td')
-   end select
-	
+         case ('td')
+      end select
+   end if
+
    write(resultfile,*)' '
    write(resultfile,*)' -- END OF REPORT -- GOOD-BYE! -- END OF REPORT -- '
    write(resultfile,*)' '
@@ -130,6 +134,7 @@ end subroutine openlogfiles
 !
 
 subroutine writelogfile(writedirective)
+    use density_core, only: core_readback
     use system_parameters
 	use io
 	use nodeinfo
@@ -174,7 +179,7 @@ subroutine writelogfile(writedirective)
     write(logfile,*)' BIGSTICK Version ',version,lastmodified
     call date_and_time(date,time,zone,datetimeval)
     write(logfile,*)' Run date: ',date(1:4),'-',date(5:6),'-',date(7:8)
-    write(logfile,*)' Menu choice: ',menu_char
+    write(logfile,*)' Menu choice: ',merge('dxc',menu_char,core_readback)
     write(logfile,*) 
     write(logfile,*) "Running on NERSC_HOST: ", TRIM(nersc_host)
     write(logfile,*)"scratch_dir (*.wfn,...): ", TRIM(scratch_dir)

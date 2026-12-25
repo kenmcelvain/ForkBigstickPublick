@@ -60,8 +60,8 @@ subroutine density1b_write_math_me(mfn, nkeep, numorbmax, dp)
    real(kind=4) :: me0, me1
    logical :: wcomma
 
-   write(mfn, '(A)')  "(* densMatElem[statei, statej, jt, tt, {table}]        *)"
-   write(mfn, '(A)')  "(* Table entries   {orba, orbb, me0, me1}              *)"
+   write(mfn, '(A)')  "(* densMatElem[statei, statej, jt,  {table}]        *)"
+   write(mfn, '(A)')  "(* Table entries   {orba, orbb, me0, me1}  - me0 T=0, me1 T=1  *)"
    write(mfn, '(A,I4,A,I4,A,I4,A)') "densMatElem[", &
       dp%statei, ",", dp%statej, ", ", dp%jt,  ", {"
    wcomma = .false.
@@ -82,6 +82,7 @@ end subroutine density1b_write_math_me
 
 subroutine density1b_write_math(nkeep, stateE, stateJ, stateT)
    use nodeinfo
+   use density_core, only: core_neutrons
    use sporbit
    use io
    use menu_choices
@@ -117,8 +118,8 @@ subroutine density1b_write_math(nkeep, stateE, stateJ, stateT)
         write(mfn, '(A)') "densSetIso[False];"
      endif
      call pocc_write_orbits_m(mfn)
-     write(mfn, '(A,I4,A,I4,A)') "densSetNumParticles[", np(1), ",", np(2), "];"
-     write(mfn, '(A)')  "densSetStates[{ (* {#, E, J*2, T*2} *)"
+     write(mfn, '(A,I4,A,I4,A)') "densSetNumParticles[", np(1), ",", np(2)+core_neutrons, "];"  ! Ken include added core neutrons
+     write(mfn, '(A)')  "densSetStates[{ (* {#, E, 2*J, 2*T} *)"
      wcomma = .false.
      do i=1,nkeep
         if(wcomma) write(mfn, '(A)') ","

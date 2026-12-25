@@ -454,6 +454,7 @@ end subroutine density1b_compute
 !
 
 subroutine density1b_writeout(istart,istop,fstart,fstop)
+  use density_core, only: core_neutrons
   use system_parameters
   use sporbit
   use spstate
@@ -597,7 +598,7 @@ subroutine density1b_writeout(istart,istop,fstart,fstop)
                      xjj = 0.5* orbqn(1,m)%j
 					 
 					 if(isoflag .and. .not. pndensities)then
-						 xtz = 0.5*(npeff(1)-npeff(2))
+						 xtz = 0.5*(npeff(1)-npeff(2)-core_neutrons)
 						 nxprot = densitybag(i,j)%denmat(jt,m,m,0) 
 						 if(ti >0 )nxprot = nxprot + sqrt(3.)*xtz/sqrt(0.5*Ti*(0.5*Ti+1.0))* densitybag(i,j)%denmat(jt,m,m,1)
 						 nxneut = densitybag(i,j)%denmat(jt,m,m,0)
@@ -678,6 +679,7 @@ end subroutine density1b_writeout
 !
 subroutine density1b_from_oldwfn
   use menu_choices
+  use density_core, only: core_neutrons, core_2t, reduce_density_core
   use system_parameters
   use sporbit
   use spstate
@@ -876,7 +878,7 @@ if(iproc==0)write(resultfile,*)' '
 call pocc_write_table_header() !  E   Ex ...
 
 
-if(.not.write_select(1))then
+if(.not.write_select(1) .and. core_neutrons == 0)then
 	call wfn_readeigenvec(oldwfnfile,frag2, fcomm2_index, vec2, 1, ei,xjj,xtt)
 	e(1)=ei
 end if
@@ -887,15 +889,27 @@ end if
 
 do i = 1, nkeep
 	
-	if(write_select(i))then
+	if(write_select(i) .or. core_neutrons > 0)then
         call wfn_readeigenvec(oldwfnfile,frag2, fcomm2_index, vec2, i, ei,xjj,xtt)
 		e(i)=ei
 		energy(i)=ei
 		xjlist(i)=xjj
-		xtlist(i)= 0.5*closest2J(evenAT,-0.5 + sqrt(xtt+0.25))
-        xt = real( -0.5 + sqrt(xtt + 0.25), kind=4)
+        if (core_neutrons > 0) then
+           ! The .wfn stores the active-space expectation of T^2. The
+           ! Mathematica state table includes even the unselected states.
+           xt = 0.5*core_2t
+           xtlist(i) = xt
+           stateE(i) = ei
+           stateJ(i) = closest2J(evenAJ,xjj)
+           stateT(i) = core_2t
+           if (.not.write_select(i)) cycle
+        else
+           xtlist(i)= 0.5*closest2J(evenAT,-0.5 + sqrt(xtt+0.25))
+           xt = real( -0.5 + sqrt(xtt + 0.25), kind=4)
+        end if
 		call find_parity(ipar,2)
 		parity(i)=ipar
+        if (iproc /= 0) cycle ! Ken: fix bug using MPI with denstity matrix production.   Only write output once.
 		if(print_parity)then
 !			write(6,111)i,e(i),e(i)-e(1),xjj,xt,ipar
  		   write(resultfile,111)i,e(i),e(i)-e(1),xjj,xt,ipar
@@ -930,7 +944,7 @@ end if
 		   cycle
 	   end if
      ! if !isoflag, then what?  orig code didn't calculate ti
-     ti = closest2J(evenAT,-0.5 + sqrt(xtt+0.25))
+     ti = closest2J(evenAT,xtlist(i)) ! Ken: reuse calc in xtlist - works with neutron core too.
      stateE(i) = ei
      stateJ(i) = ji
      stateT(i) = ti
@@ -942,7 +956,7 @@ end if
 	  	   if(only_odd .and. (jf/4)*4==jf)cycle
 		            
            ! if ! isoflag, then what
-           tf = closest2J(evenAT,-0.5 + sqrt(xtt+0.25)) ! nint(-1 + sqrt(4*xtt+1))
+           tf = closest2J(evenAT,xtlist(j))
            jmax = (jf + ji)/2
            jmin = abs( jf -ji)/2
 	
@@ -1004,6 +1018,7 @@ end if
               do jt = jmin,jmax
                  call coupled_densities(Jt,Ji,Ti,Jf,Tf,Jz,npeff(1)-npeff(2),  & 
                    zeroflag, numorbmax ,denmat)
+                 if (core_neutrons > 0 .and. .not.zeroflag) call reduce_density_core(denmat,jt,ji,sameif)
 				   densitybag(i,j)%zeroflag(jt)=zeroflag
 				   densitybag(j,i)%zeroflag(jt)=zeroflag
 				   
@@ -1022,7 +1037,7 @@ end if
                        end do  ! n
                        nparticles = nparticles /sqrt( float(jf+1)*float(tf+1))
 !                       print *, "KSM: jf=", jf,", jt=", jt,", tf=", tf, ", nparticles=", nparticles
-                       if( abs( nparticles -npeff(1) -npeff(2)) > 0.001 .and. iproc==0)then
+                       if( abs( nparticles -npeff(1) -npeff(2) -core_neutrons) > 0.001 .and. iproc==0)then
                              print*,nparticles,' particles total for state ',i
                        end if
                     else

@@ -1,3 +1,201 @@
+
+! This module  is used for 18[2346]W calculations with the cwg2.int interaction.   The sps file
+! specifies a large number of orbital and blocks high orbitals for protons and blocks low orbitals for neutrons. 
+! This option implements the idea that the
+! low, filled, neutron orbitals are actually treated as filled in density matrix generation,
+! restoring isospin symmetry for the density matrix.    
+!
+! Optional dxc readback. The .wfn and basis always use the original particles.
+! In the larger common space, every possible proton has an occupied neutron
+! partner. T_- therefore annihilates each determinant, so T = -Tz.
+!
+module density_core
+  implicit none
+  private
+  public :: read_density_core, set_core_limits, reduce_density_core
+  logical, public, protected :: core_readback = .false.
+  integer, public, protected :: core_neutrons = 0, core_2t = 0
+  logical, allocatable :: filled(:)
+
+contains
+  subroutine core_error(message)
+    use bmpi_mod
+    implicit none
+    character(*), intent(in) :: message
+#ifdef _MPI
+    call BMPI_ERR(message)
+#else
+    print *, message
+#endif
+    error stop 1
+  end subroutine
+
+  subroutine read_density_core()
+    use nodeinfo, only: iproc
+    use bmpi_mod
+    use io, only: auto_input, autoinputfile
+    use wfn_mod, only: wfn_read_version
+    use W_info, only: argWPmax, argWNmax
+    use system_parameters, only: np
+    use sporbit, only: numorb, orbqn, isoflag, spinless, allsameW
+    implicit none
+    integer :: unit, stat, ierr, n, k, a, ids(numorb(2))
+    character(4096) :: line
+
+    core_readback = .true.
+    if (allsameW .or. spinless .or. any(np < 0)) &
+      call core_error('dxc requires W-truncated nucleon particle states.')
+    if (numorb(1) /= numorb(2) .or. .not.isoflag) &
+      call core_error('dxc requires matching proton and neutron orbit lists in isospin format.')
+    do a = 1,numorb(1)
+      associate(p => orbqn(1,a), ntr => orbqn(2,a))
+        if (p%nr /= ntr%nr .or. p%l /= ntr%l .or. p%j /= ntr%j .or. p%par /= ntr%par) &
+          call core_error('dxc requires the same proton and neutron orbits in the same order.')
+      end associate
+    end do
+
+    if (iproc == 0) then
+      unit = 5
+      if (auto_input) unit = autoinputfile
+      ! Version 2 already supplied all three limits in W_info. Do not
+      ! consume or record an extra command before the filled-orbit list.
+      if (wfn_read_version == 1) then  ! If original version wfn file.
+        ! Hack for version 1 wfn files which don't carry the truncation info, grab from autoinput.bigstick
+        print *, 'Version 1 .wfn: original proton and neutron W limits (for y repeat the total twice)'
+        read(unit,'(a)',iostat=stat) line
+        if (stat == 0) read(line,*,iostat=stat) argWPmax, argWNmax
+        if (stat /= 0 .or. min(argWPmax,argWNmax) < 0) call core_error('dxc requires two nonnegative W limits.')
+        if (.not.auto_input) write(autoinputfile,*) argWPmax, argWNmax, ' ! version 1 proton and neutron W limits'
+      end if
+      print *, 'Number of filled neutron orbits followed by their indices (0 for uncorrected p/n)'
+      ids = 0
+      n = -1
+      read(unit,'(a)',iostat=stat) line
+      if (stat == 0) read(line,*,iostat=stat) n
+      if (stat /= 0 .or. n < 0 .or. n > size(ids)) call core_error('Invalid dxc orbit count.')
+      if (n > 0) read(line,*,iostat=stat) k, ids(1:n)
+      if (stat /= 0) call core_error('Missing dxc orbit indices.')
+      if (.not.auto_input) then
+        write(autoinputfile,*) n, ids(1:n), ' ! filled neutron orbits'
+      end if
+    end if
+#ifdef _MPI
+    if (wfn_read_version == 1) then
+      ! part 2 of hack is to send to all ranks.
+      call BMPI_BCAST(argWPmax,1,0,MPI_COMM_WORLD,ierr)
+      call BMPI_BCAST(argWNmax,1,0,MPI_COMM_WORLD,ierr)
+    end if
+    call BMPI_BCAST(n,1,0,MPI_COMM_WORLD,ierr)
+    if (n > 0) call BMPI_BCAST(ids,n,0,MPI_COMM_WORLD,ierr)
+#endif
+    if (n == 0) return
+    allocate(filled(numorb(2)))
+    ! mark orbitals we are filling as a neutron core and count the number of filled neutrons.
+    filled = .false.
+    do k = 1,n
+      a = ids(k)
+      if (a < 1 .or. a > size(filled)) call core_error('dxc orbit index out of range.')
+      if (filled(a)) call core_error('Duplicate dxc neutron orbit.')
+      filled(a) = .true.
+      core_neutrons = core_neutrons + orbqn(2,a)%j + 1
+    end do
+    core_2t = np(2) + core_neutrons - np(1)
+    if (core_2t <= 0) call core_error('dxc requires a neutron-rich embedding with T > 0.')
+  end subroutine
+
+  subroutine set_core_limits(total)
+    use nodeinfo, only: iproc
+    use io, only: resultfile, occresultfile, writeout
+    use system_parameters, only: np, phconj
+    use sporbit, only: orbqn
+    use spstate, only: spsqn, nsps
+    use W_info, only: minW, maxW, argWmax, argWPmax, argWNmax
+    use wfn_mod, only: wfn_read_version
+    implicit none
+    integer, intent(in) :: total
+    integer :: a, it, i, left, limit(2)
+
+    ! Match getWlimits: the arguments are excitation increments, while
+    ! maxW holds the absolute weights. A species cap may exceed the sum cap.
+    if (argWmax /= total .or. min(argWmax,argWPmax,argWNmax) < 0) &
+      call core_error('dxc found invalid or inconsistent W limits in the wave function.')
+    if (wfn_read_version == 1 .and. max(argWPmax,argWNmax) > total) &
+      call core_error('dxc W limit exceeds the saved total excitation.')
+    maxW = minW + min(argWmax, [argWPmax,argWNmax])
+    if (iproc == 0 .and. writeout) write(resultfile,*) 'Proton and neutron excitation limits = ', maxW-minW
+    if (core_neutrons == 0) return
+    if (any(phconj)) call core_error('Particle-hole conjugation is unsupported in dxc.')
+
+    ! Upper bound on a single occupied W after reserving the lightest
+    ! np(it)-1 substates of that species, in minmax_W order.
+    limit = maxW
+    do it = 1,2
+      left = np(it)-1
+      do i = 1,nsps(it)
+        if (left <= 0) exit
+        if (spsqn(it,i)%w == 99) cycle
+        limit(it) = limit(it) - spsqn(it,i)%w
+        left = left-1
+      end do
+    end do
+    do a = 1,size(filled)
+      if (filled(a)) then
+        if (np(2) > 0 .and. orbqn(2,a)%w /= 99 .and. orbqn(2,a)%w <= limit(2)) &
+          call core_error('dxc cannot fill an orbit accessible to active neutrons.')
+      else
+        if (np(1) > 0 .and. orbqn(1,a)%w /= 99 .and. orbqn(1,a)%w <= limit(1)) &
+          call core_error('dxc requires a filled neutron partner for every accessible proton orbit.')
+      end if
+    end do
+    if (iproc == 0 .and. writeout) then
+      call describe_core(resultfile)
+      call describe_core(occresultfile)
+      call describe_core(6)
+    end if
+  end subroutine
+
+  subroutine describe_core(unit)
+    use system_parameters, only: np
+    implicit none
+    integer, intent(in) :: unit
+    integer :: a
+    write(unit,*) 'Filled neutron orbits ', pack([(a,a=1,size(filled))],filled)
+    write(unit,*) 'Active Z, N = ',np,'  Added neutrons = ',core_neutrons
+    write(unit,*) 'Embedded Z, N = ',np(1),np(2)+core_neutrons,'  2T, 2Tz = ',core_2t,-core_2t
+  end subroutine
+
+  subroutine reduce_density_core(rho, jt, ji, diagonal)
+    use sporbit, only: orbqn
+    implicit none
+    real(8), intent(inout) :: rho(:,:,0:)
+    integer, intent(in) :: jt, ji  ! rank K, doubled initial spin
+    logical, intent(in) :: diagonal
+    integer :: a, b
+    real(8) :: p, n, f0, f1
+
+    ! The closed shell is a scalar and acts as the identity on active states.
+    if (diagonal .and. jt == 0) then
+      do a = 1,size(filled)
+        if (filled(a)) rho(a,a,1) = rho(a,a,1) + sqrt((ji+1.0d0)*(orbqn(2,a)%j+1.0d0))
+      end do
+    end if
+
+    ! This is where we actually restore the isospin symmetric form of the density matrix.
+    ! Same normalization as coupled_densities for Ti=Tf=T, Tz=-T.
+    ! <T,-T;1,0|T,-T> = -sqrt(T/(T+1)), giving the neutron-minus-proton sign.
+    f0 = sqrt((core_2t+1.0d0)/2.0d0)
+    f1 = sqrt((core_2t+1.0d0)*(core_2t+2.0d0)/(6.0d0*core_2t))
+    do b = 1,size(rho,2)
+      do a = 1,size(rho,1)
+        p = rho(a,b,0)
+        n = rho(a,b,1)
+        rho(a,b,0) = f0*(p+n)
+        rho(a,b,1) = f1*(n-p)
+      end do
+    end do
+  end subroutine
+end module density_core
+
 !
 ! coupled one-body density matrices calculated FROM wavefunctions
 !  
@@ -67,6 +265,7 @@ module densities
 !  density1b_output 
 
   subroutine coupled_densities(Jt,Ji,Ti,Jf,Tf,Jzz,Tz,zeroflag, ndim,denmat)
+  use density_core, only: core_neutrons
   use system_parameters
   use sporbit
   use spstate
@@ -159,7 +358,8 @@ do it = 1,2
         if(Jt > (ja + jb)/2 )cycle
         if(Jt < abs(ja - jb)/2 ) cycle
         iphase = (-1)**( (jb -mb)/2)
-        if(isoflag .and. .not. pndensities)then
+        ! dxc first needs angular-momentum reduced proton and neutron columns.
+        if(isoflag .and. .not. pndensities .and. core_neutrons == 0)then
            do tt = 0,1
                cgt = cleb(Ti,Tz,2*Tt,0,Tf,Tz)
 			   cgt = cgt* sqrt(float(2*Tt+1)/float(Tf+1))

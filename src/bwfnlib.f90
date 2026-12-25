@@ -11,10 +11,11 @@ module wfn_mod
    implicit none
 
    logical :: wfn_mpiio
+   integer :: wfn_read_version = 0  ! 0 until a .wfn header is read
 
    integer, parameter :: wfn_magic = 31415926
    integer, parameter :: wfn_vecmagic = 27182818
-   integer, parameter :: wfn_version = 1
+   integer, parameter :: wfn_version = 2   ! new version
    integer, parameter :: wfn_after_header_word = 3
    ! hack - kind's do not have to be the number of 
    ! bytes.  They are symbolic labels for options
@@ -23,11 +24,14 @@ module wfn_mod
 
    ! remember locations in file for later update
    
+   ! Keep a separate first-vector position for each wave function unit.
+   ! An input on unit 14 can have a shorter v1 header than the v2 output which adds three integers for truncation
+   ! on unit 13. See the same unit mapping in wfn_seekvecfragpos.
 #ifdef _MPI   
-   integer(kind=MPI_OFFSET_KIND) :: wfn_after_header_pos  ! location just after header
+   integer(kind=MPI_OFFSET_KIND) :: wfn_after_header_pos(13:14)
    type (MPI_file) :: mpifile_in, mpifile_out
 #else
-     integer :: wfn_after_header_pos  ! location just after header
+   integer :: wfn_after_header_pos(13:14)
 
 #endif
 	   
@@ -472,6 +476,12 @@ integer  :: offset, dimbasispos
      v = ICHAR(cparity)
      call wfn_write_int4(filenumber, v)
      call wfn_write_int4(filenumber, maxWtot)
+
+	 ! Ken: truncation fix here,  This is version 2
+	 call wfn_write_int4(filenumber, argWmax)
+	 call wfn_write_int4(filenumber, argWPmax)
+	 call wfn_write_int4(filenumber, argWNmax)
+
      call wfn_write_logical(filenumber, allsameparity)
      call wfn_write_logical(filenumber, allsameW)
      call wfn_write_logical(filenumber, spinless)
@@ -514,7 +524,7 @@ integer  :: offset, dimbasispos
 #endif	
     offset = dummy
     ! save position after header
-    wfn_after_header_pos = offset;
+    wfn_after_header_pos(filenumber) = offset
     ! print *, "iproc=", iproc, ", position after header=", offset
     ! Set position for writing of nkeep
 #ifdef _MPI	
@@ -534,7 +544,7 @@ integer  :: offset, dimbasispos
     write(filenumber, pos=dimbasispos) dimbasis
 	
     ! write(filenumber) 1234
-    wfn_after_header_pos = offset;
+    wfn_after_header_pos(filenumber) = offset
     ! print *, "no-frag, position after header=", offset
   end if
   return
@@ -708,15 +718,16 @@ subroutine read_wfn_header(filenumber,verbose)
 	 
      call wfn_read_int4(filenumber, v) ! version number
      ! print *, "read version=", v
-     if(v /= wfn_version) then
-        if(iproc == 0) print *, "WFN file is wrong version"
+	 wfn_read_version = v
+     if(v > wfn_version) then
+        if(iproc == 0) print *, "WFN file version ", v, " is newer than BIGSTICK version", wfn_version
         stop 1 ! has msg
      end if
      call wfn_read_int4(filenumber, v) ! word not used yet
      call wfn_read_int4(filenumber, v) ! word 3 (starting with word 0)
      ! print *, "read vec pos=", v
      if(.not. wfn_mpiio) v = v + 1 ! NON MPI read/write starts at 1
-     wfn_after_header_pos = v ! diff size
+     wfn_after_header_pos(filenumber) = v ! input and output files may have different versions
      do n=1, 4
        call wfn_read_int4(filenumber, v)
      end do
@@ -741,7 +752,8 @@ subroutine read_wfn_header(filenumber,verbose)
   endif  
 #ifdef _MPI  
   call BMPI_Barrier(MPI_COMM_WORLD,ierr)
-  call BMPI_BCAST(wfn_after_header_pos, 1, 0, MPI_COMM_WORLD, ierr)
+  call BMPI_BCAST(wfn_read_version, 1, 0, MPI_COMM_WORLD, ierr)
+  call BMPI_BCAST(wfn_after_header_pos(filenumber), 1, 0, MPI_COMM_WORLD, ierr)
   
   call BMPI_BCAST(np(1), 1, 0, MPI_COMM_WORLD, ierr)
   call BMPI_BCAST(np(2), 1, 0, MPI_COMM_WORLD, ierr)
@@ -828,10 +840,27 @@ subroutine read_wfn_header(filenumber,verbose)
      call wfn_read_int4(filenumber, n)
      cparity = ACHAR(n) ! convert integer back to character
      call wfn_read_int4(filenumber, maxWtot)
+     if (wfn_read_version >= 2) then
+        call wfn_read_int4(filenumber, argWmax)
+        call wfn_read_int4(filenumber, argWPmax)
+        call wfn_read_int4(filenumber, argWNmax)
+     else
+        ! Version 1 stores only maxWtot. minW is not known until
+        ! reconstruct_W_limits runs. Separate cuts cannot be inferred.
+        argWmax = -1
+        argWPmax = -1
+        argWNmax = -1
+     end if
   end if
 #ifdef _MPI
   call BMPI_BCAST(jz,1,0,MPI_COMM_WORLD,ierr)
   call BMPI_BCAST(maxWtot,1,0,MPI_COMM_WORLD,ierr)
+
+  ! Ken: truncation update for version 2 file
+  call BMPI_BCAST(argWmax, 1, 0, MPI_COMM_WORLD, ierr)
+  call BMPI_BCAST(argWPmax, 1, 0, MPI_COMM_WORLD, ierr)
+  call BMPI_BCAST(argWNmax, 1, 0, MPI_COMM_WORLD, ierr)
+
   call BMPI_BCAST(cparity,1,0,MPI_COMM_WORLD,ierr)
 #endif
   select case (cparity)
@@ -976,7 +1005,7 @@ subroutine wfn_seekvecfragpos(filenumber, i, fg)
    end do
    veclen = pos + overhead  ! total vector size, all fragments
    ! compute offset to what we want to write
-   offset = wfn_after_header_pos + (i-1)*veclen + fragpos
+   offset = wfn_after_header_pos(filenumber) + (i-1)*veclen + fragpos
    if(fg /= 1) offset = offset + overhead
    if(wfn_mpiio) then
 #ifdef _MPI	   

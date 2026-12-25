@@ -432,6 +432,17 @@ module W_info
   integer :: minW(2)      ! min excitation allowed for p, n 
   integer :: maxWtot,minWtot     ! max,min total excitation
   integer :: wceiling(2)  ! ceiling to limit creating too many haikus
+  ! For interactions like cwg2 we need to keep track of the
+  ! original truncation specification.  Values above have been
+  ! shifted by the min weights.  When you answer the truncation question
+  ! from subroutine getWlimits we get three options.
+  ! n:  we set all the values to -1
+  ! y \n <num>:  we set all values to <num>
+  ! p \n <numw> <numpw> <numnw> : set all three values
+  ! These values will be saved in version 2 wfn files.
+  integer(kind=4)  :: argWmax     ! total excitation limit
+  integer(kind=4)  :: argWPmax    ! max proton excitation
+  integer(kind=4)  :: argWNmax    ! max neutron excitation
 end module W_info
 
 ! NOTE: in 7.6.9 module spsections MOVED to file bsections.f90

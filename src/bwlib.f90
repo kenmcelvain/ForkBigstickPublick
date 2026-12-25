@@ -104,12 +104,12 @@ subroutine getWlimits
               print*,' For atoms, Max excite = 1-> single excitations, 2 -> doubles, etc.'
               print*,' '
               print*,' For separate proton/neutron limits, enter "p" '
-              print*,' This will allow you to enter proton and neutron truncations '
+              print*,' This will allow you to enter total, proton and neutron truncations '
               print*,' above and beyond the summed limit '
               print*,' '
               print*,' For more details consult the Inside Guide. '  
               print*,' '
-              print*,' Would you like to truncate ? (y/n)'
+              print*,' Would you like to truncate ? (y/n/p)'
               read(5,'(a)')ychar
            end if
            write(autoinputfile,'(a,"     ! truncate? ")')ychar
@@ -120,6 +120,11 @@ subroutine getWlimits
      ! call OLDMPI_BCAST(ychar,1,MPI_CHARACTER,0,icomm,ierr)
      call BMPI_BCAST(ychar,1,0,MPI_COMM_WORLD,ierr)
 #endif	 
+     ! default to no truncation
+	 argWmax = -1
+	 argWPmax = -1
+	 argWNmax = -1
+
 	  select case (ychar)
 	 
 	    case ('y','Y')
@@ -139,6 +144,10 @@ subroutine getWlimits
         ! KSM:  FIXED MPI TYPE ERROR
         call BMPI_BCAST(tempW,1,0,MPI_COMM_WORLD,ierr)
 #endif
+        ! Ken:  'y' \n <num> is equiv to 'p' \n <num> <num> <num>
+		argWmax = tempW
+		argWPmax = tempW
+		argWNmax = tempW
         if ( tempW .le. maxWtot ) then
            maxWtot = tempW + minW(1)+minW(2)
            maxW(1) = tempW + minW(1)
@@ -165,6 +174,10 @@ subroutine getWlimits
         call BMPI_BCAST(tempWp,1,0,MPI_COMM_WORLD,ierr)
         call BMPI_BCAST(tempWn,1,0,MPI_COMM_WORLD,ierr)
 #endif		
+		! save truncation specification
+		argWmax = tempW   ! total
+		argWPmax = tempWp ! proton
+		argWNmax = tempWn ! neutron
         if ( tempW .le. maxWtot ) then
            maxWtot = tempW + minW(1)+minW(2)
            maxW(1) = min(tempW + minW(1),tempWp+minW(1))
@@ -207,6 +220,8 @@ end subroutine getWlimits
 !
 subroutine reconstruct_W_limits
 
+  use density_core, only: core_readback, set_core_limits
+  use wfn_mod, only: wfn_read_version
   use system_parameters
   use sporbit
   use W_info
@@ -255,6 +270,14 @@ subroutine reconstruct_W_limits
      minWtot = minWtot + minW(it)
   enddo
   tempW = maxWtot-minWtot  ! # of excitations
+  if (wfn_read_version == 1 .and. .not.readjumpstart) then
+     argWmax = tempW
+     ! Only dxc supplies missing species limits for legacy files.
+     if (.not.core_readback) then
+        argWPmax = tempW
+        argWNmax = tempW
+     end if
+  end if
 
   if(allsamew .and. tempW /= 0)then 
      print*,maxWtot,minWtot
@@ -265,9 +288,11 @@ subroutine reconstruct_W_limits
      print*,' # of excitations = ',tempW,allsameW
      if(writeout)write(resultfile,*)' # of excitations = ',tempW
   end if
-  do it = 1,2
-     maxW(it) = tempW+minW(it)
-  end do
+  if (core_readback) then
+     call set_core_limits(tempW)
+  else
+     maxW(:) = tempW + minW(:)
+  end if
   
   return
 end subroutine reconstruct_W_limits

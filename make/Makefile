@@ -70,7 +70,7 @@ OPT_perlmutter="-c -cpp -D_MPI=1 -Ofast -no-pie -fallow-argument-mismatch"
 # NOTE optimization flag -O3 does not seem to speedup
 FGCFLAGS = "-c -O2  -cpp -ffast-math -march=native " # "-c -O2 -std=legacy -cpp" #  -fbounds-check " # GFORTRAN COMPILER DIRECTIVE
 F77CFLAGS =  -c -O2 -cpp #-fbounds-check      #  Fortran 77 compiler directives
-F77GCFLAGS="-c -O2 -cpp -std=legacy"   # gfortran 77
+F77GCFLAGS="-c -O2 -cpp -ffast-math -std=legacy"   # gfortran 77
 F90CFLAGS      =  -c -O2 -cpp #-fbounds-check    #  Fortran 90 compiler directives
 MPICFLAGS =" -O2 -cpp -D_MPI=1 " 
 GMPICFLAGS =" -g -O2 -cpp -D_MPI=1 -ffast-math -march=native " 

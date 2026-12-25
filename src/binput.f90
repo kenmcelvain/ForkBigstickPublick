@@ -647,6 +647,7 @@ end subroutine autofillsps
 !      GETWLIMITS     : defines truncation by W 
 !================================================================== 
 subroutine define_system 
+  use density_core, only: core_neutrons, core_readback
   use system_parameters 
   use io 
   use sporbit 
@@ -696,7 +697,7 @@ subroutine define_system
 #endif
   end if 
   if ( writeout .and. iproc == 0 )then
-	   write(resultfile,*)np(1),np(2) 
+	   write(resultfile,*)np(1),np(2)+core_neutrons   ! if we added a neutron core they count too.
 	   if(menu_char=='d')	   write(denresultfile,*)np(1),np(2) 
    end if
  
@@ -897,7 +898,10 @@ subroutine define_system
  
 !------------------W EXCITATION WEIGHTING------------------------- 
  
-  call check_W_orbits   
+  call check_W_orbits
+  ! for core_readback (dxc) we need separate W truncations for orbitals used for protons and neutrons.
+  ! This is configured in an sps file using the 'wpn' format.
+  if (core_readback .and. allsameW) error stop 'dxc requires W-truncated orbit lists.'
   if ( .not. allsameW ) then 
      if ( auto_readin .or. readjumpstart ) then 
         call reconstruct_W_limits 

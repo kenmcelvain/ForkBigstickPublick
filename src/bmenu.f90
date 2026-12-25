@@ -20,6 +20,7 @@ subroutine menu
   use jumpNbody
   use onebodypot
   use densities, only : pndensities
+  use density_core, only: read_density_core, core_neutrons
   use coupledmatrixelements,only: dens2bflag,diag_den2b
   use configurations,only:configout
   use flags3body,only:threebodycheck
@@ -145,6 +146,7 @@ subroutine menu
         print*,' *     optional m enables mathematica output                               * '
         print*,' * (dp) Densities in proton-neutron format                                 * '
         print*,' * (dxp) Compute one-body densities from prior run (.wfn) in p-n format.   * '
+        print*,' * (dxc) Read .wfn with species W limits and optional filled neutron core  * ' ! Used for 18xW runs with cwg2 interaction
 		print*,' * (db) Write one-body densities to a binary file                          * ' ! added 7.10.9
 		print*,' * (dxb) Compute one-body densities from prior run, write to a binary file * ' ! added 7.10.9
 !		print*,' * (do) Compute proton-neutron densities only for odd-J levels             * ' ! ADDED 7.10.8; DEPRECATED 7.11/1
@@ -301,8 +303,21 @@ subroutine menu
 	 binden = .true.
         call wfn_ropen_file(oldwfnfile)
         call read_wfn_header(oldwfnfile,.true.)	 	 
+  case ('dxc', 'DXC')  
+     ! Used with cwg2.int which has orbitals open for protons but 'filled' for neutrons.   
+     ! 'c' says to add neutron core   Very important for 18[2346]W runs with cwg2.int  .
+     menu_char = 'dx'
+     auto_readin = .true.
+     ham_readin = .false.
+     densityflag = .true.
+     onebodyonly = .true.
+     call wfn_ropen_file(oldwfnfile)
+     call read_wfn_header(oldwfnfile,.true.)
+     call read_density_core()
+     pndensities = core_neutrons == 0
+     menu_dx_omathematica = .not.pndensities
   case ('dxm', 'DXM')
-        menu_dx_omathematica = .true.
+        menu_dx_omathematica = .true.  ! Ken and Wick use for processing density matrices in NRET work.
         menu_char = 'dx'
         auto_readin = .true.
         ham_readin = .false.
