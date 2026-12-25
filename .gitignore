@@ -1,0 +1,14 @@
+# Fortran module and submodule files
+*.mod
+*.smod
+
+# Compiled object files and libraries
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+
+# created directories
+/bin/
