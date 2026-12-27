@@ -180,7 +180,10 @@ contains
       end do
     end if
 
-    ! This is where we actually restore the isospin symmetric form of the density matrix.
+    ! Ken: This is where we actually restore the isospin symmetric form of the density matrix.
+	! This is a simple linear combination of the proton/neutron format densities.
+	! proton densities are used directly.  core_2t is  valenceNeutrons + coreNeutrons - valenceProtons
+	! This is all we need to convert to isospin densities.
     ! Same normalization as coupled_densities for Ti=Tf=T, Tz=-T.
     ! <T,-T;1,0|T,-T> = -sqrt(T/(T+1)), giving the neutron-minus-proton sign.
     f0 = sqrt((core_2t+1.0d0)/2.0d0)
