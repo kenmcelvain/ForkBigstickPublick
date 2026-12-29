@@ -5,8 +5,8 @@
 !
       module v3b
       real(kind(0.0)),allocatable :: v3b_cJ(:)   ! must be defined in v3b module
-      integer,allocatable :: index_abc(:,:,:),index_abcdef(:,:), &
-          start_abcdef(:),nlj_orb(:) ! must be defined in v3b module
+      integer,allocatable :: index_abc(:,:,:),index_abcdef(:,:),nlj_orb(:)
+      integer(8),allocatable :: start_abcdef(:) ! must be defined in v3b module
       real(kind=kind(0.0)),allocatable :: cgj12(:,:,:,:,:),  &
           cgj123(:,:,:,:,:)
       real(kind=kind(0.0)) :: cgt12(0:1,0:1,0:1), & 
@@ -63,7 +63,9 @@
 #ifdef _MPI
       call BMPI_BARRIER(MPI_COMM_WORLD,ierr)
 #endif
-    print*,' ATTENTION! Must fix BCAST in b3bme_input_cj.f90 '
+      ! ATTENTION! Must fix BCAST in b3bme_input_cj.f90 
+      ! upgraded message to error stop.
+      if (nproc /= 1) error stop 'Use one process for the coupled 3N reader (no MPI broadcast)'
       select case (input_file_name(1:4))
 
       case ('none','NONE')   ! no 3-body
@@ -138,7 +140,7 @@
   integer iref3,istart3
   integer a,b,c,d,e,f
   integer ath,bth,cth,dth,eth,fth
-  integer i3bme
+  integer(8) i3bme
   real, pointer :: hmatXXX(:)
   real v3me
   real diagfactor
@@ -259,11 +261,11 @@
   real diagfactor
   logical semidiagflag  ! if a, b = d,e but c /= f
   integer itrip,ftrip
-  integer iXXY, fXXY
+  integer(8) iXXY, fXXY
   integer iXXpair,fXXpair
-   integer,pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
+   integer(8),pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
 
-  integer i3bme
+  integer(8) i3bme
   real, pointer :: hmatXXY(:)
   real v3me
   real ham3b_cJ    ! a function
@@ -425,7 +427,8 @@
       integer :: ispcr_1,ispcr_2, &
                 ispcr_3,ispan_1,ispan_2,ispan_3  
       integer :: iphase,itemp,mjtot2,mttot2,itemp_i !,ipar
-      integer:: i_a,i_b,i_c,i_d,i_e,i_f,i_abc,i_def,i_abcdef,iii
+      integer:: i_a,i_b,i_c,i_d,i_e,i_f,i_abc,i_def,i_abcdef
+      integer(8) :: iii
 !     $     ,order_abc,order_def
       real(kind(0.d0)) :: sum,cg1,cg2,cg3,cg4,cgt1(0:1),cgt2(0:1), &
           cgt3(0:1,0:1),cgt4(0:1,0:1),clebd,sum3
@@ -640,7 +643,8 @@
       implicit none
       integer :: nhom2sp
       character(len=80),intent(IN) :: v3intfile
-      integer :: J_3,T_3,tot_num_of_3bmatel,ini,fin
+      integer :: J_3,T_3,ini,fin
+      integer(8) :: tot_num_of_3bmatel,ii
       integer :: minz,nspsmin,nhom,ierr
 
       integer :: ntot_a,n_a,l_a,j2_a,isp1n_a
@@ -649,10 +653,8 @@
       integer :: ntot_d,n_d,l_d,j2_d,isp1n_d
       integer :: ntot_e,n_e,l_e,j2_e,isp1n_e,isp1n_e_max
       integer :: ntot_f,n_f,l_f,j2_f,isp1n_f,isp1n_f_max
-      integer :: ii,j_ab,t_ab,j_de,t_de,i_abc,i_def,i_abcdef
-      integer(4) :: ih3,ih3oibuf,iix
-      integer :: i,ibuf,pi_i,pi_f
-      integer iii
+      integer :: j_ab,t_ab,j_de,t_de,i_abc,i_def,i_abcdef
+      integer :: pi_i,pi_f,stat3
       real vx
       integer :: Nmin_HO    ! must be a function
       integer :: aerr
@@ -988,6 +990,15 @@
       endif
 
       if (iproc==0) print *,' v3b_cJ read, size ',tot_num_of_3bmatel
+#if 1
+
+! Single process. The loop already read every expected record.
+      if (ii /= tot_num_of_3bmatel) error stop 'Inconsistent 3N element count'
+      read(27,iostat=stat3) vx
+      if (.not.is_iostat_end(stat3)) error stop 'Trailing or invalid 3N data'
+      close(27)
+#else
+! old code for MPI that needs work.
 !------------------ check
       rewind(27)
       iii = 0
@@ -1023,6 +1034,7 @@
          endif
       endif
       if (iproc==0) print *,' H3 broadcasted'
+#endif
       call cg_init(N1_max,nhom2sp,nhom)
       if (iproc==0) print *,' cg_init called'
       return

@@ -1415,7 +1415,8 @@ subroutine readin_trwfn
 	character(80) :: title
 	logical :: mismatch
 	integer :: ierr
-	real, allocatable :: vamp(:),elist(:),jlist(:),tlist(:)
+	real(kind=lanc_prec), allocatable :: vamp(:)
+	real, allocatable :: elist(:),jlist(:),tlist(:)
 	integer(kind=8) :: ibasis,icount,mycount
 	integer :: i
 	integer, allocatable :: partlist(:)

@@ -320,7 +320,7 @@
   integer ik,il
   integer ii,ij
   integer(kind=8) :: coplabel, doplabel
-  integer,pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
+  integer(8),pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
   integer i,j,k,l,x,ix
   integer ith,jth,kth,lth,xth
   integer isps,jsps,ksps,lsps,Xsps
@@ -585,8 +585,8 @@
       integer x1sps,x2sps
       integer phasexxy, cysps,dysps
       integer(kind=8) :: cxx, dxx
-      integer i3bme   ! direct matrix element
-      integer i3bmetr ! time-reverse
+      integer(8) i3bme   ! direct matrix element
+      integer(8) i3bmetr ! time-reverse
       integer nk,nl,ni,nj
       integer jk,jl,ji,jj
       integer mk,ml,mi,mj
@@ -616,7 +616,7 @@
       integer gi,gj,gk,gl ! group indices
       integer n0
   integer(kind=8) :: coplabel, doplabel
-  integer,pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
+  integer(8),pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
   integer(kind=8), pointer :: xxmap(:)
 
   real fact
@@ -855,11 +855,11 @@ subroutine findXXYindex(itx,ax,bx,cy,dx,ex,fy,i3bme,i3bmehc,phase)
    implicit none
    integer itx
    integer ax,bx,cy,dx,ex,fy
-   integer i3bme,i3bmehc
+   integer(8) i3bme,i3bmehc
    integer phase
 
    integer(kind=8) :: cxx,dxx
-   integer,pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
+   integer(8),pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
    integer(kind=8),pointer :: xxmap(:)
    integer cysps, fysps
    integer(1), pointer :: phaseXXY(:,:)

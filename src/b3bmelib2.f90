@@ -393,7 +393,8 @@ contains
 !.......... COMPUTE # OF 3BMES
 !  NOTE: EVENTUALLY WOULD LIKE TRIANGLE STORAGE but this will require careful sorting
 !         nxyzmat = nxyzmat + (iend-istart+1)*(iend-istart+2)/2  ! TRIANGLE STORAGE
-         nxyzmat = nxyzmat + (iend-istart+1)*(iend-istart+1)  ! RECTANGLE STORAGE
+! Ken 28Dec2026:   square can overflow!  use bigger int.
+         nxyzmat = nxyzmat + int(iend-istart+1,8)**2  ! RECTANGLE STORAGE
 
 !........... SET UP FOR NEXT ROUND
          istart = iend + 1
@@ -435,7 +436,7 @@ contains
    type (tripinfo) :: XYZ
    integer(kind=8):: nxyzmat,nmat0
    integer, pointer :: mapXXY(:,:)
-   integer,pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
+   integer(8),pointer :: cXXYtriplet(:,:), dXXYtriplet(:,:)
 !....... TO MINIMIZE CACHE CALLS
    integer,pointer :: cXXYtripletC(:,:), dXXYtripletC(:,:)
 

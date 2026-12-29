@@ -69,7 +69,8 @@
    type tripinfo
         integer :: jzstart,jzend
         type (triplet_qn),pointer :: trip(:)
-        integer, pointer       :: meref(:,:), mestart(:,:)
+        integer, pointer       :: meref(:,:)
+        integer(8), pointer    :: mestart(:,:)
    end type tripinfo
 
   end module tripdef
@@ -96,8 +97,8 @@
   integer :: nXXY(2)
   type (tripinfo) :: XXY(2)
 
-  integer, allocatable,target :: cppntriplet(:,:), dppntriplet(:,:)
-  integer, allocatable,target :: cpnntriplet(:,:), dpnntriplet(:,:)
+  integer(8), allocatable,target :: cppntriplet(:,:), dppntriplet(:,:)
+  integer(8), allocatable,target :: cpnntriplet(:,:), dpnntriplet(:,:)
 !............. IN REVERSE ORDER TO MINIMIZE CACHE CALLS
   integer, allocatable,target :: cppntripletC(:,:), dppntripletC(:,:)
   integer, allocatable,target :: cpnntripletC(:,:), dpnntripletC(:,:)

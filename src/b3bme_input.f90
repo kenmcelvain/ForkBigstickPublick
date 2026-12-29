@@ -757,12 +757,14 @@ subroutine mastermake3body
    integer cc3state,cd3state
 
    integer it,par3
-   integer :: iref3, istart3,i3bme ,i3bmetr
-   integer :: ciref3, cistart3
+   integer :: iref3
+   integer(8) :: istart3,i3bme,i3bmetr
+   integer :: ciref3
+   integer(8) :: cistart3
    integer :: cphase, dphase
    integer :: ccphase, cdphase,tphasec,tphased
 
-   integer :: c3statei,c3statef,d3statei,d3statef
+   integer(8) :: c3statei,c3statef,d3statei,d3statef
    integer :: phasei,phasef,tphasei,tphasef
 
    integer :: mmax, mmin  ! limits for getting mref etc
@@ -1198,7 +1200,7 @@ subroutine getXXYindicia(itx,ispXYZ,conflag,cindx,dindx,iphase,tphase)
   integer :: ity  ! species of Y
   integer :: ispXYZ(3)  ! 3 labels
   logical conflag   ! get conjugate states?
-  integer :: cindx,dindx
+  integer(8) :: cindx,dindx
   integer iphase   ! from reordering into native bigstick order
   integer tphase   ! from sending all m -> -m
   integer asps, bsps, csps 
@@ -1291,10 +1293,10 @@ subroutine findXXYlabel(itx,a,b,c,cindxtrip,dindxtrip,iphase,tphase)
    implicit none
    integer :: itx,ity   ! species
    integer :: a, b, c
-   integer :: cindxtrip,dindxtrip
+   integer(8) :: cindxtrip,dindxtrip
    integer :: iphase
    integer :: tphase
-   integer, pointer :: cxxytrip(:,:), dxxytrip(:,:)
+   integer(8), pointer :: cxxytrip(:,:), dxxytrip(:,:)
    integer ja,jb,jc
    integer ysps
    integer(kind=8) :: xxpair
