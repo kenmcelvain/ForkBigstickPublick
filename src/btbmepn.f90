@@ -235,7 +235,8 @@ end subroutine prepare_to_uncouplePNtbme
       integer(8) ipair,pairstart
       integer(8) cindx,dindx  ! creation/destruction indices
       integer gi,gj,gk,gl ! group indices
-      integer n0,n0j,n0k,nsumk
+      integer(8) :: n0  ! count zero PN matrix elements
+      integer n0j,n0k,nsumk
       integer kmin,kmax
 
       integer countsection,isection

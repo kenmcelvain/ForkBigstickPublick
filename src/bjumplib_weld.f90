@@ -112,8 +112,9 @@ contains
   integer(kind = 2), target :: cop_dummy(1), dop_dummy(1)
   integer(4), pointer :: cop2b(:),dop2b(:)
   integer(4), target :: dop2b_dummy(1), cop2b_dummy(1)
-  integer, pointer :: op(:)
-  integer, target :: op_dummy(1)
+  ! Ken: updgrade int size for large Nmax 3He and 4He calculations
+  integer(kind=8), pointer :: op(:)
+  integer(kind=8), target :: op_dummy(1)
   real(4),pointer :: me(:)
   real(4), target :: me_dummy(1)
   real :: xxme
@@ -775,8 +776,8 @@ contains
 !                    if(storeXXmesjumps)then   ! must decouple matrix element
  !                      call fetchXXme(it,i,j,k,l,xxme)
  !                      me(njumps-jumpshift) = xxme
- !                   else
-                       op(njumps-jumpshift)= bint8to4(itbme, 123) ! downsize with test (loc=123)
+ !                   else  ! Ken: remove bint8to4, we have upgraded op to kind=8, needed for large Nmax 4He calculations.
+                       op(njumps-jumpshift) = itbme  ! absolute PP/NN index can exceed 2**31-1
 					   
 !					   if(itbme==2)print*,cpair,dpair,' help ',njumps-jumpshift,i,j,k,l,isd,fsd
 					   

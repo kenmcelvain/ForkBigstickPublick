@@ -878,7 +878,7 @@ subroutine sort2bjumps1op(ndim, x2b_isd, x2b_fsd, x2b_op,x2b_phase)
 !---   Data passed in   
    integer(kind=8) :: ndim
    integer(kind=basis_prec) :: x2b_isd(ndim), x2b_fsd(ndim)
-   integer(kind=4) :: x2b_op(ndim)
+   integer(kind=8) :: x2b_op(ndim)   !  Ken:  Large Nmax 4He runs overflowed, upgrade to kind=8
    integer(kind=1) :: x2b_phase(ndim)
 
 !----  Internal data
@@ -887,7 +887,7 @@ subroutine sort2bjumps1op(ndim, x2b_isd, x2b_fsd, x2b_op,x2b_phase)
    integer(kind=8) :: i, ir, j, k, l, istack(nstack)
    integer(kind=4) :: jstack
    integer(kind=basis_prec) :: isd, fsd
-   integer(kind=4) :: op
+   integer(kind=8) :: op   !  Ken:  Large Nmax 4He runs overflowed, upgrade to kind=8
    integer(kind=1) :: phase
 
    logical sorted
@@ -1016,12 +1016,14 @@ subroutine switch2b1op(idim,i1,i2,iarr1,iarr2,iarr3,iarr5)
    implicit none
    integer(kind=8) :: idim, i1, i2
    integer(kind=basis_prec) :: iarr1(idim),iarr2(idim)
-   integer(kind=4) :: iarr3(idim)
+   integer(kind=8) :: iarr3(idim), tmp_label !  Ken:  Large Nmax 4He runs overflowed, upgrade to kind=8
    integer(kind=1) :: iarr5(idim)
 
    call switchibp(idim,i1,i2,iarr1)
    call switchibp(idim,i1,i2,iarr2)
-   call switchi4(idim,i1,i2,iarr3)
+   tmp_label = iarr3(i1)  ! Ken use explicit swap for kind=8, could add new routine
+   iarr3(i1) = iarr3(i2)
+   iarr3(i2) = tmp_label
    call switchi1(idim,i1,i2,iarr5)
 
    return

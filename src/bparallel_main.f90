@@ -1212,8 +1212,8 @@ subroutine redistributor_frag(Nmyprocs,myprocstart,ifrag,ffrag)
    integer :: aerr
    real(8) :: opjumpstorage,localjumpstorage
    
-   
-   maxlocaljumps = int( maxjumpmemory_default/ (bytesper2Bjump*1.0e-9) )   ! computes # of jumps to store on a node
+   ! Ken:  maxlocaljumps overflowed 32 bit int, use kind=8
+   maxlocaljumps = int( maxjumpmemory_default/ (bytesper2Bjump*1.0e-9),8 )   ! computes # of jumps to store on a node
 
    nreservetest = 0
 

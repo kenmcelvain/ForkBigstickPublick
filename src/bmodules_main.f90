@@ -691,7 +691,8 @@ module jumpNbody
    integer(kind=basis_prec),allocatable, target :: n2b_isd(:),n2b_fsd(:),p2b_isd(:),p2b_fsd(:)
    integer(kind=basis_prec),allocatable, target :: n2b_isd0(:),n2b_fsd0(:),p2b_isd0(:),p2b_fsd0(:) ! used only when printing out jumps
 
-   integer,allocatable, target :: n2b_op(:),p2b_op(:)
+   ! Ken:  upgrade to kind=8 for large Nmax 4He calculations.
+   integer(kind=8),allocatable, target :: n2b_op(:),p2b_op(:)
    real(4), allocatable, target :: n2b_me(:), p2b_me(:)
    integer(kind=1), allocatable, target :: n2b_phase(:),p2b_phase(:)
    
